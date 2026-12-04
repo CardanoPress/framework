@@ -15,7 +15,6 @@ use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Request;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response as BaseResponse;
-use CardanoPress\Dependencies\GuzzleHttp\RetryMiddleware;
 use CardanoPress\Dependencies\Psr\Http\Message\ResponseInterface;
 use DateTime;
 use Exception;
@@ -108,7 +107,7 @@ class BaseClient
     public function retryDelay(int $numberOfRetries, ?ResponseInterface $response = null): int
     {
         if (null === $response || ! $response->hasHeader('Retry-After')) {
-            return min(RetryMiddleware::exponentialDelay($numberOfRetries), static::MAX_DELAY);
+            return (int) min(1000 * 2 ** ($numberOfRetries - 1), static::MAX_DELAY);
         }
 
         $retryAfter = $response->getHeaderLine('Retry-After');
