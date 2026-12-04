@@ -84,12 +84,20 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
         $this->lastResponse = $response;
 
         if (200 !== $response['status_code'] || ! empty($response['error'])) {
-            $this->log($endpoint);
-            $this->log(print_r($query, true));
-            $this->log(print_r($response, true));
+            $this->log($this->maskProjectIds($endpoint));
+            $this->log($this->maskProjectIds(print_r($query, true)));
+            $this->log($this->maskProjectIds(print_r($response, true)));
         }
 
         return $response;
+    }
+
+    /** An error body promoted from data above has not been through the client's masking. */
+    private function maskProjectIds(string $text): string
+    {
+        $projectIds = array_filter(static::$projectIds, static fn (string $projectId): bool => '' !== $projectId);
+
+        return str_replace($projectIds, '[redacted]', $text);
     }
 
     /** @return mixed */

@@ -38,7 +38,7 @@ class BaseClient
     ];
 
     /**
-     * Values masked in everything this client returns, so they never reach the logs.
+     * Values masked in the errors this client returns, so they never reach the logs.
      *
      * @var string[]
      */
@@ -196,8 +196,6 @@ class BaseClient
     }
 
     /**
-     * Data is masked too: callers may promote it to an error and log it.
-     *
      * @param  Response $response
      *
      * @return Response
@@ -206,17 +204,13 @@ class BaseClient
     {
         $secrets = array_filter($this->secrets, static fn (string $secret): bool => '' !== $secret);
 
-        if ([] === $secrets) {
+        if ([] === $secrets || ! isset($response['error'])) {
             return $response;
         }
 
-        $response['data'] = self::mask($response['data'], $secrets);
-
-        if (isset($response['error'])) {
-            $response['error'] = is_string($response['error'])
-                ? str_replace($secrets, '[redacted]', $response['error'])
-                : self::mask($response['error'], $secrets);
-        }
+        $response['error'] = is_string($response['error'])
+            ? str_replace($secrets, '[redacted]', $response['error'])
+            : self::mask($response['error'], $secrets);
 
         return $response;
     }
