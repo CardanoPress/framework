@@ -11,6 +11,9 @@ use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
 
+/**
+ * @phpstan-import-type Response from BaseClient
+ */
 class BlockfrostClient extends BaseClient
 {
     public const ENDPOINT = [
@@ -47,5 +50,30 @@ class BlockfrostClient extends BaseClient
         };
 
         parent::__construct(self::ENDPOINT[$network], $stacker);
+    }
+
+    /**
+     * Blockfrost can report an error inside a 200 body; it becomes the error, masked like any other.
+     *
+     * @param  string               $method
+     * @param  string               $endpoint
+     * @param  array<string, mixed> $options
+     *
+     * @return Response
+     */
+    public function request(string $method, string $endpoint, array $options = []): array
+    {
+        $response = parent::request($method, $endpoint, $options);
+
+        if (isset($response['data']['status_code'], $response['data']['error'], $response['data']['message'])) {
+            $response = $this->redact([
+                'status_code' => (int) $response['data']['status_code'],
+                'data' => [],
+                'error' => $response['data'],
+            ]);
+            $this->lastResponse = $response;
+        }
+
+        return $response;
     }
 }

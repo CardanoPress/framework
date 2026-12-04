@@ -73,14 +73,6 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
     public function request(string $endpoint, array $query = []): array
     {
         $response = $this->client->request('GET', $endpoint, compact('query'));
-
-        if (isset($response['data']['status_code'], $response['data']['error'], $response['data']['message'])) {
-            $response['status_code'] = (int) $response['data']['status_code'];
-
-            $response['error'] = $response['data'];
-            $response['data']  = [];
-        }
-
         $this->lastResponse = $response;
 
         if (200 !== $response['status_code'] || ! empty($response['error'])) {
@@ -92,7 +84,7 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
         return $response;
     }
 
-    /** An error body promoted from data above has not been through the client's masking. */
+    /** The client masks only its own errors; the logged endpoint and query come from callers. */
     private function maskProjectIds(string $text): string
     {
         $projectIds = array_filter(static::$projectIds, static fn (string $projectId): bool => '' !== $projectId);

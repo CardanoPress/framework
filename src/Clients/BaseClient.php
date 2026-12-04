@@ -200,7 +200,7 @@ class BaseClient
      *
      * @return Response
      */
-    private function redact(array $response): array
+    protected function redact(array $response): array
     {
         $secrets = array_filter($this->secrets, static fn (string $secret): bool => '' !== $secret);
 
