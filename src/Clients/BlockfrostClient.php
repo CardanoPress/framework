@@ -25,6 +25,7 @@ class BlockfrostClient extends BaseClient
      */
     public function __construct(string $project_id, ?HandlerStack $handler = null)
     {
+        $this->secrets = [$project_id];
         $network = substr($project_id, 0, 7);
 
         if (! array_key_exists($network, self::ENDPOINT)) {

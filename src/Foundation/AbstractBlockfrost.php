@@ -21,7 +21,7 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
      * @var array{}|array{
      *     status_code: int,
      *     data: mixed[],
-     *     error?: string,
+     *     error?: string|mixed[],
      * }
      */
     protected array $lastResponse = [];
@@ -75,7 +75,7 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
         $response = $this->client->request('GET', $endpoint, compact('query'));
 
         if (isset($response['data']['status_code'], $response['data']['error'], $response['data']['message'])) {
-            $response['status_code'] = $response['data']['status_code'];
+            $response['status_code'] = (int) $response['data']['status_code'];
 
             $response['error'] = $response['data'];
             $response['data']  = [];
