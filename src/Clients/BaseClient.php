@@ -38,7 +38,7 @@ class BaseClient
     ];
 
     /**
-     * Values masked in the errors this client returns, so they never reach the logs.
+     * Values masked in everything this client returns, so they never reach the logs.
      *
      * @var string[]
      */
@@ -46,7 +46,7 @@ class BaseClient
 
     public const RETRY_CODES = [429, 503];
     public const MAX_RETRIES = 5;
-    public const MAX_DELAY = 3000;
+    private const MAX_DELAY = 3000;
 
     /**
      * @param string $baseUri
@@ -107,7 +107,7 @@ class BaseClient
     public function retryDelay(int $numberOfRetries, ?ResponseInterface $response = null): int
     {
         if (null === $response || ! $response->hasHeader('Retry-After')) {
-            return (int) min(1000 * 2 ** ($numberOfRetries - 1), static::MAX_DELAY);
+            return (int) min(1000 * 2 ** ($numberOfRetries - 1), self::MAX_DELAY);
         }
 
         $retryAfter = $response->getHeaderLine('Retry-After');
@@ -120,7 +120,7 @@ class BaseClient
             }
         }
 
-        return (int) max(0, min((int) $retryAfter * 1000, static::MAX_DELAY));
+        return (int) max(0, min((int) $retryAfter * 1000, self::MAX_DELAY));
     }
 
     /**
@@ -150,10 +150,7 @@ class BaseClient
             $value = $failed + ['error' => $error->getMessage()];
         }
 
-        if (isset($value['error'])) {
-            $value['error'] = $this->redact($value['error']);
-        }
-
+        $value = $this->redact($value);
         $this->lastResponse = $value;
 
         return $value;
@@ -199,29 +196,56 @@ class BaseClient
     }
 
     /**
-     * @param  string|mixed[] $error
+     * Data is masked too: callers may promote it to an error and log it.
      *
-     * @return string|mixed[]
+     * @param  Response $response
+     *
+     * @return Response
      */
-    private function redact($error)
+    private function redact(array $response): array
     {
         $secrets = array_filter($this->secrets, static fn (string $secret): bool => '' !== $secret);
 
         if ([] === $secrets) {
-            return $error;
+            return $response;
         }
 
-        if (is_string($error)) {
-            return str_replace($secrets, '[redacted]', $error);
+        $response['data'] = self::mask($response['data'], $secrets);
+
+        if (isset($response['error'])) {
+            $response['error'] = is_string($response['error'])
+                ? str_replace($secrets, '[redacted]', $response['error'])
+                : self::mask($response['error'], $secrets);
         }
 
-        array_walk_recursive($error, static function (&$item) use ($secrets): void {
-            if (is_string($item)) {
-                $item = str_replace($secrets, '[redacted]', $item);
+        return $response;
+    }
+
+    /**
+     * @param  mixed[]  $values
+     * @param  string[] $secrets
+     *
+     * @return mixed[]
+     */
+    private static function mask(array $values, array $secrets): array
+    {
+        $masked = [];
+
+        foreach ($values as $key => $value) {
+            if (is_string($key)) {
+                $key = str_replace($secrets, '[redacted]', $key);
             }
-        });
 
-        return $error;
+            if (is_string($value)) {
+                $value = str_replace($secrets, '[redacted]', $value);
+            } elseif (is_array($value)) {
+                $value = self::mask($value, $secrets);
+            }
+
+            $masked[$key] = $value;
+        }
+
+        return $masked;
     }
 
     /**
