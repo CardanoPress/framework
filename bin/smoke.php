@@ -52,10 +52,11 @@ if (false === $root || ! is_dir($root . '/src') || ! is_dir($root . '/dependenci
     exit(1);
 }
 
-$dependencies = $root . '/dependencies/';
-$bundled = static fn (string $file): bool => 0 === strncmp($file, $dependencies, strlen($dependencies));
-$bundledFunction = static function (string $function) use ($bundled): bool {
-    return function_exists($function) && $bundled((string) (new ReflectionFunction($function))->getFileName());
+$dependencies = realpath($root . '/dependencies') . '/';
+$bundledFunction = static function (string $function) use ($dependencies): bool {
+    $file = function_exists($function) ? (string) (new ReflectionFunction($function))->getFileName() : '';
+
+    return 0 === strncmp($file, $dependencies, strlen($dependencies));
 };
 
 $check('autoload', static function () use ($root, $readJson): string {
@@ -169,6 +170,10 @@ $packages = [];
 
 $check('bundle lock', static function () use ($readJson, $dependencies, &$packages): string {
     $packages = $readJson($dependencies . 'composer.lock')['packages'] ?? [];
+
+    if (! is_array($packages) || [] === $packages) {
+        throw new RuntimeException('dependencies/composer.lock lists no packages');
+    }
 
     return count($packages) . ' packages in dependencies/composer.lock';
 });

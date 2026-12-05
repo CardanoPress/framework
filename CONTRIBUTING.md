@@ -55,7 +55,7 @@ php bin/smoke.php
 composer run smoke
 ```
 
-`php bin/smoke.php` runs it on whichever PHP `php` is, so run it once with PHP 7.4 and once with PHP 8.3. `composer run smoke` runs the same script on the PHP that Composer runs on. To check another tree that holds `src/` and `dependencies/`, such as an unpacked release package, pass its path: `php bin/smoke.php <package-root>`.
+`php bin/smoke.php` runs it on whichever PHP `php` is, so run it once with PHP 7.4 and once with PHP 8.3. `composer run smoke` runs the same script on the PHP that Composer runs on. To check another tree that holds `src/` and `dependencies/`, such as a worktree of a release tag, pass its path: `php bin/smoke.php <package-root>`. The tree must keep `dependencies/composer.lock`, which release archives leave out.
 
 Each check prints one `PASS` or `FAIL` line, and the script exits non-zero if any check fails. Release only when both runs pass. Run it again after every refresh of `dependencies/`.
 
