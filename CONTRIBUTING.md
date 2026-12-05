@@ -14,7 +14,7 @@ composer install
 composer run setup -- --db-host=<host> --db-name=<name> --db-user=<user> --db-pass=<pass>
 ```
 
-Arguments after `--` go to `themeplate setup`. Lint and analyse do not need a database, so `composer run setup -- --db-creation=false` is enough for them.
+Arguments after `--` go to `themeplate setup`. Lint, analyse and the release smoke check do not need a database, so `composer run setup -- --db-creation=false` is enough for them.
 
 Setup keeps an existing `.cache/` as it is, even when it holds another WordPress version. Delete `.cache/` before running setup on a machine that ran it before, or after the pin changes.
 
@@ -41,3 +41,25 @@ Refresh both in the same change:
 `composer update` needs the advisory waiver in `composer.json` (`config.audit.ignore`). `coenjacobs/mozart` 0.7.1 requires `league/flysystem` 1.x, and Composer blocks every 1.x release for advisory `PKSA-w9tt-7782-78jx`, which has no fixed 1.x release. Mozart is a development-only build tool and flysystem is never shipped. The waiver is limited to that one advisory, and to blocking only (`"apply": "block"`): security blocking stays on for every other advisory, and `composer audit` still reports this one. Installing from the lock does not need the waiver.
 
 Keep the waiver in the `audit.ignore` form, and add no `policy.advisories` key. Once that key is set, Composer ignores the `audit` advisory settings. Composer 2.11 and later also include the `policy` block in the lock's content hash while 2.10 does not, so a lock written on one would show as out of date on the other. Remove the waiver once mozart no longer needs flysystem 1.x.
+
+## Release
+
+### Smoke-check the shipped bundle
+
+Lint, analyse and every other local run load the development `vendor/autoload.php`. Its Composer `files` autoloads (the PHP 8.0 polyfill, `trigger_deprecation()`) hide gaps in the shipped bundle, because Mozart drops those autoloads from `dependencies/`. `bin/smoke.php` loads only `src/` and `dependencies/`, the way a site does. It sends a mocked Blockfrost request through a retry, calls the bundle directly, and checks the bundle's Composer `files` autoloads and the global functions it calls. It needs the WordPress copy from `composer run setup` (see Set up), but no database, network or `vendor/`.
+
+Before each release, run it on the release head under PHP 7.4 and PHP 8.3:
+
+```sh
+php bin/smoke.php
+composer run smoke
+```
+
+`php bin/smoke.php` runs it on whichever PHP `php` is, so run it once with PHP 7.4 and once with PHP 8.3. `composer run smoke` runs the same script on the PHP that Composer runs on. To check another tree that holds `src/` and `dependencies/`, such as an unpacked release package, pass its path: `php bin/smoke.php <package-root>`.
+
+Each check prints one `PASS` or `FAIL` line, and the script exits non-zero if any check fails. Release only when both runs pass. Run it again after every refresh of `dependencies/`.
+
+When a check fails:
+
+- `files autoload <package>`: a bundled package's Composer `files` autoload is not loaded. Load it from `dependencies/compatibility.php`. If nothing the framework reaches needs that file, add the package to `$filesExempt` in `bin/smoke.php` with the reason.
+- `undefined functions`: the bundle calls a global function that neither PHP, the bundle nor WordPress defines. Fix the bundle. If the call sits behind an extension or `function_exists()` check, add the name to `$callsExempt` with the reason.
