@@ -10,3 +10,4 @@ composer.lock export-ignore
 CONTRIBUTING.md export-ignore
 dependencies/composer.* export-ignore
 cardanopress-framework.php export-ignore
+/bin export-ignore
