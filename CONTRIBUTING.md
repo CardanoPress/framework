@@ -27,6 +27,24 @@ composer run analyse
 
 Use `composer install`, never `composer update`, for day-to-day work, so the locked tools stay in place.
 
+### Continuous integration
+
+The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version. Each job runs `composer install` from the lock and `composer run setup -- --db-creation=false`, then:
+
+- `composer run lint` and `composer run analyse` on PHP 7.4 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release.
+- `php bin/smoke.php` on PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6, every released minor version that `composer.json` allows (see Smoke-check the shipped bundle).
+
+The jobs set PHP up with `shivammathur/setup-php`, which uses the development `php.ini` with `memory_limit=-1` and the latest Composer 2 release.
+
+To read a result, open the pull request's checks, or the run under the repository's Actions tab. Each job is listed as `Checks / PHP <version>`, and each step is labelled `Run <command>`, so a failed step is the command to rerun locally on that PHP version. From a terminal:
+
+```sh
+gh run list --workflow checks.yml --branch <branch>
+gh run view <run-id> --log-failed
+```
+
+To rerun, use Re-run jobs on the run page, or `gh run rerun <run-id> --failed`. To run the workflow on a branch without a pull request, use Run workflow on the workflow's Actions page, or `gh workflow run checks.yml --ref <branch>`.
+
 ### Refresh the tools and the WordPress pin
 
 Refresh both in the same change:
@@ -48,16 +66,16 @@ Keep the waiver in the `audit.ignore` form, and add no `policy.advisories` key. 
 
 Lint, analyse and every other local run load the development `vendor/autoload.php`. Its Composer `files` autoloads (the PHP 8.0 polyfill, `trigger_deprecation()`) hide gaps in the shipped bundle, because Mozart drops those autoloads from `dependencies/`. `bin/smoke.php` loads only `src/` and `dependencies/`, the way a site does. It sends a mocked Blockfrost request through a retry, calls the bundle directly, and checks the bundle's Composer `files` autoloads and the global functions it calls. It needs the WordPress copy from `composer run setup` (see Set up), but no database, network or `vendor/`.
 
-Before each release, run it on the release head under PHP 7.4 and PHP 8.3:
+Before each release, run it on the release head under every PHP version `composer.json` allows: 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6. The `Checks` workflow does this on every push to `main` (see Continuous integration), so when the release head is the tip of `main`, its passing run covers it:
 
 ```sh
 php bin/smoke.php
 composer run smoke
 ```
 
-`php bin/smoke.php` runs it on whichever PHP `php` is, so run it once with PHP 7.4 and once with PHP 8.3. `composer run smoke` runs the same script on the PHP that Composer runs on. To check another tree that holds `src/` and `dependencies/`, such as a worktree of a release tag, pass its path: `php bin/smoke.php <package-root>`. The tree must keep `dependencies/composer.lock`, which release archives leave out.
+`php bin/smoke.php` runs it on whichever PHP `php` is, so run it once with each PHP version. `composer run smoke` runs the same script on the PHP that Composer runs on. To check another tree that holds `src/` and `dependencies/`, such as a worktree of a release tag, pass its path: `php bin/smoke.php <package-root>`. The tree must keep `dependencies/composer.lock`, which release archives leave out.
 
-Each check prints one `PASS` or `FAIL` line, and the script exits non-zero if any check fails. Release only when both runs pass. Run it again after every refresh of `dependencies/`.
+Each check prints one `PASS` or `FAIL` line, and the script exits non-zero if any check fails. Release only when every run passes. Run it again after every refresh of `dependencies/`.
 
 When a check fails:
 
