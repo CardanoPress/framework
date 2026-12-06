@@ -1255,16 +1255,16 @@
         },
         {
             "name": "themeplate/settings",
-            "version": "v2.6.0",
+            "version": "v2.6.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Settings.git",
-                "reference": "6dea8d7f0ae6969ab7b72a21872730f6407d708a"
+                "reference": "bf03a48906121aa00a4a07a3b66f86fcb5fcb059"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Settings/zipball/6dea8d7f0ae6969ab7b72a21872730f6407d708a",
-                "reference": "6dea8d7f0ae6969ab7b72a21872730f6407d708a",
+                "url": "https://api.github.com/repos/ThemePlate/Settings/zipball/bf03a48906121aa00a4a07a3b66f86fcb5fcb059",
+                "reference": "bf03a48906121aa00a4a07a3b66f86fcb5fcb059",
                 "shasum": ""
             },
             "require": {
@@ -1293,9 +1293,9 @@
             "description": "ThemePlate custom option boxes",
             "support": {
                 "issues": "https://github.com/ThemePlate/Settings/issues",
-                "source": "https://github.com/ThemePlate/Settings/tree/v2.6.0"
+                "source": "https://github.com/ThemePlate/Settings/tree/v2.6.1"
             },
-            "time": "2026-04-11T06:28:10+00:00"
+            "time": "2026-12-05T01:17:25+00:00"
         },
         {
             "name": "themeplate/vite",
