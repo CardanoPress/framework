@@ -896,16 +896,16 @@
         },
         {
             "name": "themeplate/core",
-            "version": "v2.18.0",
+            "version": "v2.18.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Core.git",
-                "reference": "9e87fb41389c60ade03b9b57d3cb1a1547668972"
+                "reference": "9872f034023c53413b40be7bce77633807a1913b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Core/zipball/9e87fb41389c60ade03b9b57d3cb1a1547668972",
-                "reference": "9e87fb41389c60ade03b9b57d3cb1a1547668972",
+                "url": "https://api.github.com/repos/ThemePlate/Core/zipball/9872f034023c53413b40be7bce77633807a1913b",
+                "reference": "9872f034023c53413b40be7bce77633807a1913b",
                 "shasum": ""
             },
             "require": {
@@ -939,9 +939,9 @@
             "description": "ThemePlate core functions and helpers",
             "support": {
                 "issues": "https://github.com/ThemePlate/Core/issues",
-                "source": "https://github.com/ThemePlate/Core/tree/v2.18.0"
+                "source": "https://github.com/ThemePlate/Core/tree/v2.18.1"
             },
-            "time": "2026-10-21T18:18:07+00:00"
+            "time": "2026-12-06T14:40:48+00:00"
         },
         {
             "name": "themeplate/cpt",
