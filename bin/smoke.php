@@ -440,6 +440,34 @@ $check('undefined functions', static function () use (
     return 'none outside the exemptions (' . count($exempted) . ' exempt names called)';
 });
 
+$check('compile', static function () use ($root, $phpFiles): string {
+    // php -l exits 0 on a deprecation, so any output besides the success line fails the file.
+    $lint = escapeshellarg(PHP_BINARY) . ' -n -d display_errors=stderr -d error_reporting=-1 -l ';
+    $compiled = 0;
+    $diagnostics = [];
+
+    foreach (['src', 'dependencies'] as $dir) {
+        foreach ($phpFiles($root . '/' . $dir) as $file => $code) {
+            $output = [];
+            exec($lint . escapeshellarg($file) . ' 2>&1', $output, $status);
+            $extra = array_filter($output, static function (string $line) use ($file): bool {
+                return '' !== trim($line) && 'No syntax errors detected in ' . $file !== $line;
+            });
+            $compiled++;
+
+            if (0 !== $status || [] !== $extra) {
+                $diagnostics[] = substr($file, strlen($root) + 1) . ': exit ' . $status . ', ' . implode(' ', $extra);
+            }
+        }
+    }
+
+    if ([] !== $diagnostics) {
+        throw new RuntimeException(implode('; ', $diagnostics));
+    }
+
+    return $compiled . ' files in src/ and dependencies/ compile without diagnostics on PHP ' . PHP_VERSION;
+});
+
 $check('no vendor files', static function () use ($repoRoot, $root): string {
     $vendors = array_unique([$repoRoot . '/vendor/', $root . '/vendor/']);
     $loaded = array_filter(get_included_files(), static function (string $file) use ($vendors): bool {
