@@ -1,25 +1,68 @@
-<?php
+<?php // phpcs:ignore PSR1.Files.SideEffects.FoundWithSymbols
 
 /**
- * Release smoke check: loads only the shipped bundle, the way a site does, and checks it.
+ * Release smoke check: loads the shipped bundle the way a site does, through real Jetpack
+ * autoloader manifests, and checks it.
  *
  * Usage: php bin/smoke.php [<package-root>]
  *
- * <package-root> holds src/ and dependencies/ and defaults to this repo. The script never
- * loads vendor/autoload.php, prints one line per check and exits non-zero when any fails.
+ * <package-root> holds src/ and dependencies/ and defaults to this repo. Its consumer package
+ * (<package-root>/.cache/consumer, built by `composer run consumer`) installs the framework
+ * next to the Jetpack autoloader every CardanoPress plugin bundles; this script loads only
+ * that package's vendor/autoload_packages.php, never this repo's vendor/autoload.php. It prints
+ * one line per check (PASS, FAIL or SKIP) and exits non-zero when any check fails, when PHP
+ * reports an error, or when the script dies before its last check.
  *
  * @package ThemePlate
  */
 
+use CardanoPress\Chain\ChainClient;
+use CardanoPress\Chain\Network;
 use CardanoPress\Clients\BlockfrostClient;
+use CardanoPress\Dependencies\GuzzleHttp\Client;
 use CardanoPress\Dependencies\GuzzleHttp\Handler\MockHandler;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
+use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
 use CardanoPress\Dependencies\GuzzleHttp\RetryMiddleware;
+use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
+use CardanoPress\Dependencies\Psr\Log\NullLogger;
+use CardanoPress\Foundation\AbstractBlockfrost;
+use CardanoPress\Helpers\NumberHelper;
+use CardanoPress\Helpers\WalletHelper;
 
 $repoRoot = (string) realpath(dirname(__DIR__));
 $root = realpath($argv[1] ?? $repoRoot);
 $failed = false;
+/** @var bool $finished set by the last line; the shutdown hook reads it through the reference */
+$finished = false;
+$errors = [];
+
+// Fatal and parse errors never reach a catch block in this script; report them on the way out.
+register_shutdown_function(static function () use (&$finished): void {
+    if ($finished) {
+        return;
+    }
+
+    $error = error_get_last();
+
+    echo 'FAIL fatal: ', null === $error
+        ? 'the script stopped before its last check'
+        : $error['message'] . ' in ' . $error['file'] . ':' . $error['line'], PHP_EOL;
+
+    exit(1);
+});
+
+set_error_handler(static function (int $level, string $message, string $file = '', int $line = 0) use (&$errors): bool {
+    // Respect the @ operator, which the bundle uses for trigger_deprecation().
+    if (0 === (error_reporting() & $level)) {
+        return false;
+    }
+
+    $errors[] = $message . ' in ' . $file . ':' . $line;
+
+    return true;
+});
 
 $check = static function (string $name, callable $run) use (&$failed): void {
     try {
@@ -27,8 +70,17 @@ $check = static function (string $name, callable $run) use (&$failed): void {
         echo 'PASS ', $name, ': ', $detail, PHP_EOL;
     } catch (Throwable $error) {
         $failed = true;
-        echo 'FAIL ', $name, ': ', $error->getMessage(), PHP_EOL;
+        echo 'FAIL ', $name, ': ', get_class($error), ': ', $error->getMessage(), PHP_EOL;
     }
+};
+
+$skip = static function (string $name, string $reason): void {
+    echo 'SKIP ', $name, ': ', $reason, PHP_EOL;
+};
+
+// PHPStan reads PHP_VERSION_ID as the configured platform's range; the checks below also run on 7.4.
+$phpBelow = static function (string $version): bool {
+    return version_compare(PHP_VERSION, $version, '<');
 };
 
 $readJson = static function (string $file): array {
@@ -48,55 +100,156 @@ $readJson = static function (string $file): array {
 };
 
 if (false === $root || ! is_dir($root . '/src') || ! is_dir($root . '/dependencies')) {
+    $finished = true;
     echo 'FAIL package root: ', $argv[1] ?? $repoRoot, ' does not hold src/ and dependencies/', PHP_EOL;
     exit(1);
 }
 
-$dependencies = realpath($root . '/dependencies') . '/';
+$consumer = $root . '/.cache/consumer/';
+$wordpress = $repoRoot . '/.cache/wordpress/';
+// Files that may load besides the consumer package: WordPress's hook API and the stand-ins.
+$scaffold = [$wordpress . 'wp-includes/', __DIR__ . '/smoke-wordpress.php', __FILE__];
+$outsideConsumer = static function (string $file) use ($consumer, $scaffold): bool {
+    foreach (array_merge([$consumer], $scaffold) as $prefix) {
+        if (0 === strncmp($file, $prefix, strlen($prefix))) {
+            return false;
+        }
+    }
+
+    return true;
+};
+$copy = $consumer . 'vendor/cardanopress/framework/';
+$dependencies = $copy . 'dependencies/';
+$chain = $copy . 'src/Chain/';
 $bundledFunction = static function (string $function) use ($dependencies): bool {
     $file = function_exists($function) ? (string) (new ReflectionFunction($function))->getFileName() : '';
 
     return 0 === strncmp($file, $dependencies, strlen($dependencies));
 };
 
-$check('autoload', static function () use ($root, $readJson): string {
-    $autoload = $readJson($root . '/composer.json')['autoload'] ?? [];
-    $unsupported = array_diff(array_keys($autoload), ['psr-4', 'files']);
+/**
+ * Files under a directory, relative to it, skipping Composer's own folders in dependencies/.
+ *
+ * @return string[]
+ */
+$filesUnder = static function (string $dir): array {
+    $files = [];
 
-    if ([] !== $unsupported) {
-        throw new RuntimeException('composer.json autoload has unsupported keys: ' . implode(', ', $unsupported));
+    if (! is_dir($dir)) {
+        return $files;
     }
 
-    $prefixes = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
 
-    foreach ($autoload['psr-4'] ?? [] as $prefix => $dirs) {
-        foreach ((array) $dirs as $dir) {
-            $prefixes[] = [$prefix, $root . '/' . rtrim($dir, '/') . '/'];
+    foreach ($iterator as $file) {
+        $relative = substr($file->getPathname(), strlen($dir));
+
+        if ($file->isFile() && 0 !== strncmp($relative, 'vendor/', 7)) {
+            $files[] = $relative;
         }
     }
 
-    usort($prefixes, static fn (array $a, array $b): int => strlen($b[0]) - strlen($a[0]));
-    spl_autoload_register(static function (string $class) use ($prefixes): void {
-        foreach ($prefixes as [$prefix, $dir]) {
-            $file = $dir . strtr(substr($class, strlen($prefix)), '\\', '/') . '.php';
+    sort($files);
 
-            if (0 === strncmp($class, $prefix, strlen($prefix)) && is_file($file)) {
-                require $file;
+    return $files;
+};
 
-                return;
+// Every PHP file that must run on PHP 7.4: all of the copy except src/Chain/.
+$legacyFiles = static function () use ($copy, $filesUnder): array {
+    $files = [];
+
+    foreach (['src/', 'dependencies/'] as $dir) {
+        foreach ($filesUnder($copy . $dir) as $file) {
+            if ('.php' === substr($file, -4) && 0 !== strncmp($dir . $file, 'src/Chain/', 10)) {
+                $files[] = $dir . $file;
             }
         }
-    });
-
-    foreach ($autoload['files'] ?? [] as $file) {
-        if (! is_file($root . '/' . $file)) {
-            throw new RuntimeException('composer.json autoload file is missing: ' . $file);
-        }
-
-        require_once $root . '/' . $file;
     }
 
-    return count($prefixes) . ' PSR-4 prefixes, files: ' . implode(', ', $autoload['files'] ?? []);
+    $files[] = 'index.php';
+
+    return $files;
+};
+
+$attempts = [];
+
+$check('jetpack manifest', static function () use ($consumer, $copy, $wordpress, $readJson, &$attempts): string {
+    $loader = $consumer . 'vendor/autoload_packages.php';
+
+    if (! is_file($wordpress . 'wp-includes/plugin.php')) {
+        throw new RuntimeException($wordpress . ' is missing, run `composer run setup -- --db-creation=false` first');
+    }
+
+    if (! is_file($loader)) {
+        throw new RuntimeException($loader . ' is missing, run `composer run consumer` first');
+    }
+
+    $versions = [];
+
+    foreach ($readJson($consumer . 'vendor/composer/installed.json')['packages'] ?? [] as $package) {
+        $versions[$package['name']] = $package['version_normalized'] ?? $package['version'];
+    }
+
+    if ('6.0.4.0' !== ($versions['automattic/jetpack-autoloader'] ?? null)) {
+        throw new RuntimeException('the consumer installed Jetpack autoloader ' . json_encode($versions));
+    }
+
+    // The Jetpack autoloader runs inside WordPress: give it the hook API, path constants and the
+    // stand-ins it calls. The consumer package sits where a plugin would, under WP_PLUGIN_DIR.
+    define('ABSPATH', $wordpress);
+    define('WP_CONTENT_DIR', $wordpress . 'wp-content');
+    define('WP_PLUGIN_DIR', dirname($consumer));
+    define('WPMU_PLUGIN_DIR', WP_CONTENT_DIR . '/mu-plugins');
+    require_once $wordpress . 'wp-includes/plugin.php';
+    require_once __DIR__ . '/smoke-wordpress.php';
+    require_once $loader;
+
+    // Log every class the autoloaders are asked for, including loads that fail and get caught.
+    spl_autoload_register(static function (string $class) use (&$attempts): void {
+        $attempts[] = $class;
+    }, true, true);
+
+    $file = (string) (new ReflectionClass(BlockfrostClient::class))->getFileName();
+
+    if (realpath($copy . 'src/Clients/BlockfrostClient.php') !== $file) {
+        throw new RuntimeException('BlockfrostClient loaded from ' . $file);
+    }
+
+    $compatibility = realpath($copy . 'dependencies/compatibility.php');
+
+    if (! in_array($compatibility, get_included_files(), true)) {
+        throw new RuntimeException('the filemap did not include dependencies/compatibility.php');
+    }
+
+    return 'Jetpack autoloader 6.0.4 manifests, BlockfrostClient and compatibility.php from the installed copy';
+});
+
+$check('consumer copy current', static function () use ($root, $copy, $filesUnder): string {
+    $compared = 0;
+    $stale = [];
+
+    foreach (['src/', 'dependencies/'] as $dir) {
+        $theirs = $filesUnder($copy . $dir);
+        $ours = array_diff($filesUnder($root . '/' . $dir), ['composer.json', 'composer.lock']);
+
+        foreach (array_merge(array_diff($ours, $theirs), array_diff($theirs, $ours)) as $file) {
+            $stale[] = $dir . $file;
+        }
+
+        foreach (array_intersect($ours, $theirs) as $file) {
+            $compared++;
+
+            if (sha1_file($root . '/' . $dir . $file) !== sha1_file($copy . $dir . $file)) {
+                $stale[] = $dir . $file;
+            }
+        }
+    }
+
+    if ([] !== $stale) {
+        throw new RuntimeException('run `composer run consumer` again, these differ: ' . implode(', ', $stale));
+    }
+
+    return $compared . ' files under src/ and dependencies/ match the installed copy';
 });
 
 $check('client retry', static function (): string {
@@ -129,7 +282,7 @@ $check('trigger_deprecation', static function () use ($bundledFunction): string 
     return 'RetryMiddleware::exponentialDelay() ran on the bundled trigger_deprecation()';
 });
 
-$check('polyfill-php80', static function () use ($bundledFunction): string {
+$check('polyfill-php80', static function () use ($bundledFunction, $phpBelow): string {
     $probes = [
         'str_ends_with' => [['smoke.php', '.php'], true],
         'get_debug_type' => [[1.5], 'float'],
@@ -150,7 +303,7 @@ $check('polyfill-php80', static function () use ($bundledFunction): string {
         throw new RuntimeException('undefined or not from the bundle: ' . implode(', ', $missing));
     }
 
-    return PHP_VERSION_ID < 80000 ? 'bundled polyfill loaded' : 'native on PHP ' . PHP_VERSION;
+    return $phpBelow('8.0') ? 'bundled polyfill loaded' : 'native on PHP ' . PHP_VERSION;
 });
 
 // Mozart drops Composer "files" autoloads, so each one is either loaded by compatibility.php,
@@ -168,8 +321,9 @@ $filesExempt = [
 
 $packages = [];
 
-$check('bundle lock', static function () use ($readJson, $dependencies, &$packages): string {
-    $packages = $readJson($dependencies . 'composer.lock')['packages'] ?? [];
+$check('bundle lock', static function () use ($readJson, $root, &$packages): string {
+    // Release archives leave the lock out, so it comes from the package root, not the copy.
+    $packages = $readJson($root . '/dependencies/composer.lock')['packages'] ?? [];
 
     if (! is_array($packages) || [] === $packages) {
         throw new RuntimeException('dependencies/composer.lock lists no packages');
@@ -397,7 +551,8 @@ $callsExempt = [
 
 $check('undefined functions', static function () use (
     $repoRoot,
-    $dependencies,
+    $copy,
+    $chain,
     $scan,
     $phpFiles,
     $callsExempt
@@ -417,7 +572,18 @@ $check('undefined functions', static function () use (
     $undefined = [];
     $exempted = [];
 
-    foreach ($phpFiles($dependencies) as $file => $code) {
+    // The bundle and every 2.x file under src/; src/Chain/ needs PHP 8.2 and is not checked here.
+    $sources = static function () use ($phpFiles, $copy, $chain): Generator {
+        yield from $phpFiles($copy . 'dependencies');
+
+        foreach ($phpFiles($copy . 'src') as $file => $code) {
+            if (0 !== strncmp($file, $chain, strlen($chain))) {
+                yield $file => $code;
+            }
+        }
+    };
+
+    foreach ($sources() as $file => $code) {
         foreach ($scan($code)[1] as $name => [$candidates, $line]) {
             if ([] !== array_filter($candidates, 'function_exists') || isset($wordpressFunctions[$name])) {
                 continue;
@@ -426,7 +592,7 @@ $check('undefined functions', static function () use (
             if (isset($callsExempt[$name])) {
                 $exempted[$name] = true;
             } elseif (! isset($undefined[$name])) {
-                $undefined[$name] = $name . ' (' . substr($file, strlen($dependencies)) . ':' . $line . ')';
+                $undefined[$name] = $name . ' (' . substr($file, strlen($copy)) . ':' . $line . ')';
             }
         }
     }
@@ -440,23 +606,320 @@ $check('undefined functions', static function () use (
     return 'none outside the exemptions (' . count($exempted) . ' exempt names called)';
 });
 
-$check('no vendor files', static function () use ($repoRoot, $root): string {
+
+$check('php 7.4 syntax', static function () use ($copy, $legacyFiles): string {
+    $broken = [];
+    $files = $legacyFiles();
+
+    foreach ($files as $file) {
+        $output = [];
+        exec(escapeshellarg(PHP_BINARY) . ' -n -l ' . escapeshellarg($copy . $file) . ' 2>&1', $output, $code);
+
+        if (0 !== $code) {
+            $broken[] = $file . ' (' . trim(implode(' ', $output)) . ')';
+        }
+    }
+
+    if ([] !== $broken) {
+        throw new RuntimeException(
+            count($broken) . ' of ' . count($files) . ' do not parse: ' . implode(', ', $broken)
+        );
+    }
+
+    return count($files) . ' files outside src/Chain/ parse on PHP ' . PHP_VERSION;
+});
+
+$blockfrostHosts = [
+    'mainnet' => 'https://cardano-mainnet.blockfrost.io/api/v0/',
+    'testnet' => 'https://cardano-testnet.blockfrost.io/api/v0/',
+    'preprod' => 'https://cardano-preprod.blockfrost.io/api/v0/',
+    'preview' => 'https://cardano-preview.blockfrost.io/api/v0/',
+];
+
+$check('blockfrost hosts', static function () use ($blockfrostHosts): string {
+    // Read at run time: the installed copy's value, not the one the analyser sees in src/.
+    if ($blockfrostHosts !== (new ReflectionClass(BlockfrostClient::class))->getConstant('ENDPOINT')) {
+        throw new RuntimeException('BlockfrostClient::ENDPOINT changed: ' . json_encode(BlockfrostClient::ENDPOINT));
+    }
+
+    // 2.19.2 reads the Network from the key prefix and falls back to mainnet.
+    $keys = ['mainnet', 'testnet', 'preprod', 'preview', 'blockfrost'];
+
+    foreach ($keys as $prefix) {
+        $key = $prefix . 'SMOKEKEY';
+        $mock = new MockHandler([new Response(200, [], '{"smoke":true}')]);
+        (new BlockfrostClient($key, new HandlerStack($mock)))->request('GET', 'genesis');
+        $request = $mock->getLastRequest();
+        $expected = ($blockfrostHosts[$prefix] ?? $blockfrostHosts['mainnet']) . 'genesis';
+
+        if (null === $request || $expected !== (string) $request->getUri()) {
+            throw new RuntimeException($key . ' requested ' . (null === $request ? 'nothing' : $request->getUri()));
+        }
+
+        if ([$key] !== $request->getHeader('project_id') || $request->hasHeader('dmtr-api-key')) {
+            throw new RuntimeException($key . ' sent headers ' . json_encode($request->getHeaders()));
+        }
+    }
+
+    return count($keys) . ' key prefixes reach the 2.19.2 hosts with the project_id header';
+});
+
+$blockfrostClass = null;
+
+$check('2.x callers', static function () use (
+    $outsideConsumer,
+    $copy,
+    $chain,
+    $filesUnder,
+    &$attempts,
+    &$blockfrostClass
+): string {
+    $names = [];
+
+    foreach ($filesUnder($copy . 'src/') as $file) {
+        if ('.php' === substr($file, -4) && 'index.php' !== basename($file) && 0 !== strncmp($file, 'Chain/', 6)) {
+            $names[] = 'CardanoPress\\' . strtr(substr($file, 0, -4), '/', '\\');
+        }
+    }
+
+    // Bundle classes the extensions' current releases use directly.
+    $bundle = [
+        'ThemePlate\\CPT\\PostType',
+        'ThemePlate\\CPT\\Taxonomy',
+        'ThemePlate\\Meta\\PostMeta',
+        'ThemePlate\\Cache\\CacheManager',
+        'ThemePlate\\Process\\Tasks',
+        'GuzzleHttp\\Client',
+        'GuzzleHttp\\HandlerStack',
+        'GuzzleHttp\\Middleware',
+        'Psr\\Log\\NullLogger',
+        'Monolog\\Logger',
+    ];
+
+    foreach ($bundle as $name) {
+        $names[] = 'CardanoPress\\Dependencies\\' . $name;
+    }
+
+    // Link every class, interface and trait, as declaring a caller's subclass would.
+    foreach ($names as $name) {
+        if (! class_exists($name) && ! interface_exists($name) && ! trait_exists($name)) {
+            throw new RuntimeException($name . ' did not load');
+        }
+    }
+
+    // The Blockfrost path, shaped like core 1.36.x's Blockfrost and called as the extensions call it.
+    $first = new class ('mainnet', new NullLogger()) extends AbstractBlockfrost {
+        /** @var array<string, string> */
+        protected static array $projectIds = [
+            'mainnet' => '',
+            'testnet' => '',
+        ];
+
+        protected function initialize(): void
+        {
+        }
+
+        public static function useProjectIds(string $mainnet, string $testnet): void
+        {
+            self::$projectIds['mainnet'] = $mainnet;
+            self::$projectIds['testnet'] = $testnet;
+        }
+
+        public static function getProjectId(string $network): string
+        {
+            return self::$projectIds[$network] ?? '';
+        }
+
+        public static function isReady(string $network): bool
+        {
+            return '' !== self::getProjectId($network);
+        }
+    };
+    $class = get_class($first);
+    $blockfrostClass = $class;
+
+    $class::useProjectIds('mainnetSMOKEKEY', 'preprodSMOKEKEY');
+
+    if (! $class::isReady('testnet')) {
+        throw new RuntimeException('isReady(testnet) is false after useProjectIds()');
+    }
+
+    $blockfrost = new $class('testnet', new NullLogger());
+    $mock = new MockHandler([
+        new Response(200, [], '{"network_magic":1}'),
+        new Response(404, [], '{"status_code":404,"error":"Not Found","message":"missing"}'),
+    ]);
+    $blockfrost->setClient(new BlockfrostClient($class::getProjectId('testnet'), new HandlerStack($mock)));
+    $genesis = $blockfrost->request('genesis');
+    $missing = $blockfrost->request('addresses/addr_test1smoke');
+
+    if (['network_magic' => 1] !== $genesis['data'] || 404 !== $blockfrost->getResponse('status_code')) {
+        throw new RuntimeException('unexpected responses: ' . json_encode([$genesis, $missing]));
+    }
+
+    $helpers = [
+        1.5 === NumberHelper::lovelaceToAda(1500000),
+        'testnet' === WalletHelper::getNetworkFromAddress('addr_test1smoke'),
+        'mainnet' === WalletHelper::getNetworkFromStake('stake1smoke'),
+    ];
+
+    if (in_array(false, $helpers, true)) {
+        throw new RuntimeException('a helper returned a wrong result');
+    }
+
+    new Client();
+    HandlerStack::create();
+    Middleware::mapRequest(static fn (RequestInterface $request): RequestInterface => $request);
+
+    $chainAttempts = array_filter($attempts, static function (string $name): bool {
+        return 0 === strncmp($name, 'CardanoPress\\Chain\\', 19);
+    });
+    $missed = array_filter($attempts, static function (string $name): bool {
+        return 0 === strncmp($name, 'CardanoPress\\', 13)
+            && ! class_exists($name, false) && ! interface_exists($name, false) && ! trait_exists($name, false);
+    });
+    $outside = array_filter(get_included_files(), $outsideConsumer);
+    $fromChain = array_filter(get_included_files(), static function (string $file) use ($chain): bool {
+        return 0 === strncmp($file, $chain, strlen($chain));
+    });
+
+    if ([] !== $chainAttempts || [] !== $missed || [] !== $outside || [] !== $fromChain) {
+        throw new RuntimeException('autoload attempts or includes outside the 2.x files: ' . json_encode([
+            'chain attempts' => array_values($chainAttempts),
+            'failed attempts' => array_values($missed),
+            'outside the consumer' => array_values($outside),
+            'src/Chain' => array_values($fromChain),
+        ]));
+    }
+
+    return count($names) . ' classes linked, the Blockfrost path ran, ' . count($attempts) . ' autoload attempts and '
+        . count(get_included_files()) . ' includes, none under src/Chain/';
+});
+
+if ($phpBelow('8.2')) {
+    $skip('chain clients', 'needs PHP 8.2, running ' . PHP_VERSION);
+} else {
+    $check('chain clients', static function () use ($blockfrostHosts, &$blockfrostClass): string {
+        if ((new ReflectionMethod(ChainClient::class, '__construct'))->isPublic()) {
+            throw new RuntimeException('ChainClient can be built from any Endpoint');
+        }
+
+        $key = 'blockfrostSMOKEKEY';
+        $requests = 0;
+
+        foreach (Network::cases() as $network) {
+            $expected = [
+                'demeter' => [
+                    'https://cardano-' . $network->value . '.blockfrost-m1.dmtr.host/api/v0/',
+                    'dmtr-api-key',
+                ],
+                'blockfrost' => [$blockfrostHosts[$network->value], 'project_id'],
+            ];
+
+            foreach ($expected as $provider => [$base, $header]) {
+                $mock = new MockHandler([new Response(200, [], '{"smoke":true}')]);
+                $client = ChainClient::$provider($network, $key, $mock);
+                $client->request('GET', 'genesis');
+                $request = $mock->getLastRequest();
+                $other = 'project_id' === $header ? 'dmtr-api-key' : 'project_id';
+                $requests++;
+
+                if (null === $request) {
+                    throw new RuntimeException($provider . ' sent no request');
+                }
+
+                if ($base . 'genesis' !== (string) $request->getUri()) {
+                    throw new RuntimeException($provider . ' ' . $network->value . ' requested ' . $request->getUri());
+                }
+
+                if ([$key] !== $request->getHeader($header) || $request->hasHeader($other)) {
+                    throw new RuntimeException($provider . ' sent headers ' . json_encode($request->getHeaders()));
+                }
+            }
+        }
+
+        $mock = new MockHandler([new Response(429), new Response(200, [], '{"smoke":true}')]);
+        $retried = ChainClient::demeter(Network::Preprod, $key, $mock)->request('GET', 'genesis');
+
+        if (200 !== $retried['status_code'] || 0 !== $mock->count()) {
+            throw new RuntimeException('a 429 was not retried: ' . json_encode($retried));
+        }
+
+        $mock = new MockHandler([new Response(429), new Response(200, [], '{"smoke":true}')]);
+        $once = ChainClient::demeter(Network::Preprod, $key, $mock, 0)->request('GET', 'genesis', ['timeout' => 3]);
+
+        $timeout = $mock->getLastOptions()['timeout'] ?? null;
+
+        if (429 !== $once['status_code'] || 1 !== $mock->count() || 3 !== $timeout) {
+            throw new RuntimeException('maxRetries 0 or the request timeout did not apply: ' . json_encode([
+                $once,
+                $mock->count(),
+                $mock->getLastOptions()['timeout'] ?? null,
+            ]));
+        }
+
+        $mock = new MockHandler([
+            new Response(200, [], '{"smoke":true}'),
+            new Response(200, [], '{"status_code":402,"error":"Payment Required","message":"over the limit"}'),
+            new Response(400, [], '{"status_code":400,"error":"Bad Request","message":"bad ' . $key . '"}'),
+        ]);
+        $client = ChainClient::demeter(Network::Preview, $key, $mock);
+        $client->request('GET', 'genesis');
+        $default = $mock->getLastOptions()['timeout'] ?? null;
+        $inBody = $client->request('GET', 'blocks/latest');
+        $masked = $client->request('GET', 'addresses/x');
+
+        $leaked = false !== strpos((string) json_encode($masked), $key);
+
+        if (10 !== $default || 402 !== $inBody['status_code'] || $leaked) {
+            throw new RuntimeException(
+                'defaults, in-body errors or masking differ: ' . json_encode([$default, $inBody, $masked])
+            );
+        }
+
+        if (null === $blockfrostClass) {
+            throw new RuntimeException('the 2.x callers check did not leave a Blockfrost subclass');
+        }
+
+        $mock = new MockHandler([new Response(200, [], '{"network_magic":2}')]);
+        $blockfrost = new $blockfrostClass('testnet', new NullLogger());
+        $blockfrost->setClient(ChainClient::demeter(Network::Preview, $key, $mock));
+
+        if (['network_magic' => 2] !== $blockfrost->request('genesis')['data']) {
+            throw new RuntimeException('AbstractBlockfrost::setClient() did not take a ChainClient');
+        }
+
+        return $requests . ' provider and Network pairs, retries, timeout, in-body errors, masking and setClient()';
+    });
+}
+
+$check('included files', static function () use ($repoRoot, $root, $outsideConsumer): string {
     $vendors = array_unique([$repoRoot . '/vendor/', $root . '/vendor/']);
-    $loaded = array_filter(get_included_files(), static function (string $file) use ($vendors): bool {
+    $loaded = array_filter(get_included_files(), static function (string $file) use ($vendors, $outsideConsumer): bool {
         foreach ($vendors as $vendor) {
             if (0 === strncmp($file, $vendor, strlen($vendor))) {
                 return true;
             }
         }
 
-        return false;
+        return $outsideConsumer($file);
     });
 
     if ([] !== $loaded) {
         throw new RuntimeException('included ' . implode(', ', $loaded));
     }
 
-    return count(get_included_files()) . ' files included, none under vendor/';
+    return count(get_included_files()) . ' files included: the consumer package, the WordPress hook API, this script';
 });
+
+$check('php errors', static function () use (&$errors): string {
+    if ([] !== $errors) {
+        throw new RuntimeException(count($errors) . ' raised: ' . implode('; ', $errors));
+    }
+
+    return 'no warning, notice or deprecation raised';
+});
+
+$finished = true;
 
 exit($failed ? 1 : 0);
