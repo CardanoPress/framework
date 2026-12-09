@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BASE_TAG: v2.19.2
+
 jobs:
   checks:
     name: PHP ${{ matrix.php }}
@@ -19,7 +22,10 @@ jobs:
       matrix:
         php: ['7.4', '8.2', '8.3', '8.4', '8.5', '8.6']
         include:
+          # composer.json requires PHP 8.2, so the tools run on 8.2; only the smoke runs on 7.4.
           - php: '7.4'
+            tools-php: '8.2'
+          - php: '8.2'
             static: true
           - php: '8.6'
             static: true
@@ -30,7 +36,7 @@ jobs:
 
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: ${{ matrix.php }}
+          php-version: ${{ matrix.tools-php || matrix.php }}
           ini-file: development
           coverage: none
           tools: composer:v2
@@ -45,4 +51,29 @@ jobs:
       - if: matrix.static
         run: composer run analyse
 
-      - run: php bin/smoke.php
+      - if: matrix.static
+        run: composer run compat
+
+      - if: matrix.static
+        run: git fetch --no-tags --depth=1 origin "refs/tags/$BASE_TAG:refs/tags/$BASE_TAG"
+
+      - if: matrix.static
+        run: composer run frozen -- "$BASE_TAG"
+
+      - run: composer run consumer
+
+      - if: matrix.tools-php
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          ini-file: development
+          coverage: none
+          tools: none
+
+      - name: Run the smoke on PHP ${{ matrix.php }}
+        env:
+          EXPECTED_PHP: ${{ matrix.php }}
+        run: |
+          php -r 'echo PHP_VERSION, PHP_EOL;'
+          test "$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')" = "$EXPECTED_PHP"
+          php bin/smoke.php
