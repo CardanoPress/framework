@@ -45,7 +45,7 @@
   "require-dev": {
     "automattic/jetpack-autoloader": "^5.0",
     "coenjacobs/mozart": "^0.7.1",
-    "themeplate/tester": "^2.1"
+    "themeplate/tester": "^2.7"
   },
   "autoload": {
     "files": [
