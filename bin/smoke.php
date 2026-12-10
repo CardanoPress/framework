@@ -468,6 +468,38 @@ $check('compile', static function () use ($root, $phpFiles): string {
     return $compiled . ' files in src/ and dependencies/ compile without diagnostics on PHP ' . PHP_VERSION;
 });
 
+$check('old core manifest', static function () use ($root): string {
+    // CardanoPress 1.12.0 to 1.28.0 redeclare $vite as private in their Manifest, and a site runs the newest
+    // framework copy among its plugins. A clash is a fatal error, so the subclass is declared in a child process.
+    $code = <<<'PHP'
+        $prefixes = ['CardanoPress\\Dependencies\\' => '/dependencies/', 'CardanoPress\\' => '/src/'];
+
+        spl_autoload_register(static function (string $class) use ($argv, $prefixes): void {
+            foreach ($prefixes as $prefix => $dir) {
+                if (0 === strncmp($class, $prefix, strlen($prefix))) {
+                    require $argv[1] . $dir . strtr(substr($class, strlen($prefix)), '\\', '/') . '.php';
+
+                    return;
+                }
+            }
+        });
+
+        abstract class OldCoreManifest extends CardanoPress\Foundation\AbstractManifest
+        {
+            private CardanoPress\Dependencies\ThemePlate\Vite $vite;
+        }
+        PHP;
+    $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' ' . escapeshellarg($root);
+    $output = [];
+    exec($command . ' 2>&1', $output, $status);
+
+    if (0 !== $status) {
+        throw new RuntimeException(trim(implode(' ', $output)));
+    }
+
+    return 'a subclass that declares its own private $vite still loads';
+});
+
 $check('no vendor files', static function () use ($repoRoot, $root): string {
     $vendors = array_unique([$repoRoot . '/vendor/', $root . '/vendor/']);
     $loaded = array_filter(get_included_files(), static function (string $file) use ($vendors): bool {
