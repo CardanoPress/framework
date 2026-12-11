@@ -846,16 +846,16 @@
         },
         {
             "name": "themeplate/cache",
-            "version": "v2.10.0",
+            "version": "v2.11.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Cache.git",
-                "reference": "32d9db261496f2202c1f99b025fa90d398ba65a6"
+                "reference": "873bee8a52855a705d9df8b8180b9d66dc66fbf6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Cache/zipball/32d9db261496f2202c1f99b025fa90d398ba65a6",
-                "reference": "32d9db261496f2202c1f99b025fa90d398ba65a6",
+                "url": "https://api.github.com/repos/ThemePlate/Cache/zipball/873bee8a52855a705d9df8b8180b9d66dc66fbf6",
+                "reference": "873bee8a52855a705d9df8b8180b9d66dc66fbf6",
                 "shasum": ""
             },
             "require": {
@@ -890,9 +890,9 @@
             "description": "Convenient fragment caching methods",
             "support": {
                 "issues": "https://github.com/ThemePlate/Cache/issues",
-                "source": "https://github.com/ThemePlate/Cache/tree/v2.10.0"
+                "source": "https://github.com/ThemePlate/Cache/tree/v2.11.0"
             },
-            "time": "2025-05-15T14:35:16+00:00"
+            "time": "2026-12-11T08:20:57+00:00"
         },
         {
             "name": "themeplate/core",
