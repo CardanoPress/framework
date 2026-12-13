@@ -606,7 +606,6 @@ $check('undefined functions', static function () use (
     return 'none outside the exemptions (' . count($exempted) . ' exempt names called)';
 });
 
-
 $check('php 7.4 syntax', static function () use ($copy, $legacyFiles): string {
     $broken = [];
     $files = $legacyFiles();
@@ -892,6 +891,154 @@ if ($phpBelow('8.2')) {
         return $requests . ' provider and Network pairs, retries, timeout, in-body errors, masking and setClient()';
     });
 }
+
+$check('compile', static function () use ($copy, $chain, $phpFiles, $phpBelow): string {
+    // php -l exits 0 on a deprecation, so any output besides the success line fails the file.
+    $lint = escapeshellarg(PHP_BINARY) . ' -n -d display_errors=stderr -d error_reporting=-1 -l ';
+    // src/Chain/ needs PHP 8.2; below it, the php 7.4 syntax check covers every other file.
+    $skipChain = $phpBelow('8.2');
+    $compiled = 0;
+    $diagnostics = [];
+
+    foreach (['src', 'dependencies'] as $dir) {
+        foreach ($phpFiles($copy . $dir) as $file => $code) {
+            if ($skipChain && 0 === strncmp($file, $chain, strlen($chain))) {
+                continue;
+            }
+
+            $output = [];
+            exec($lint . escapeshellarg($file) . ' 2>&1', $output, $status);
+            $extra = array_filter($output, static function (string $line) use ($file): bool {
+                return '' !== trim($line) && 'No syntax errors detected in ' . $file !== $line;
+            });
+            $compiled++;
+
+            if (0 !== $status || [] !== $extra) {
+                $diagnostics[] = substr($file, strlen($copy)) . ': exit ' . $status . ', ' . implode(' ', $extra);
+            }
+        }
+    }
+
+    if ([] !== $diagnostics) {
+        throw new RuntimeException(implode('; ', $diagnostics));
+    }
+
+    return $compiled . ' files in src/ and dependencies/ compile without diagnostics on PHP ' . PHP_VERSION
+        . ($skipChain ? ', src/Chain/ skipped' : '');
+});
+
+$check('old core manifest', static function () use ($copy): string {
+    // CardanoPress 1.12.0 to 1.28.0 redeclare $vite as private in their Manifest, and a site runs the newest
+    // framework copy among its plugins. A clash is a fatal error, so the subclass is declared in a child process.
+    $code = <<<'PHP'
+        $prefixes = ['CardanoPress\\Dependencies\\' => '/dependencies/', 'CardanoPress\\' => '/src/'];
+
+        spl_autoload_register(static function (string $class) use ($argv, $prefixes): void {
+            foreach ($prefixes as $prefix => $dir) {
+                if (0 === strncmp($class, $prefix, strlen($prefix))) {
+                    require $argv[1] . $dir . strtr(substr($class, strlen($prefix)), '\\', '/') . '.php';
+
+                    return;
+                }
+            }
+        });
+
+        abstract class OldCoreManifest extends CardanoPress\Foundation\AbstractManifest
+        {
+            private CardanoPress\Dependencies\ThemePlate\Vite $vite;
+        }
+        PHP;
+    $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' ' . escapeshellarg(rtrim($copy, '/'));
+    $output = [];
+    exec($command . ' 2>&1', $output, $status);
+
+    if (0 !== $status) {
+        throw new RuntimeException(trim(implode(' ', $output)));
+    }
+
+    return 'a subclass that declares its own private $vite still loads';
+});
+
+$check('process ajax', static function () use ($copy): string {
+    // Bots send admin-ajax requests without an action or a nonce, and sites log any diagnostic they raise.
+    // The WordPress functions Process calls are stubbed, so they are declared in a child process.
+    $code = <<<'PHP'
+        use CardanoPress\Dependencies\ThemePlate\Process\Async;
+        use CardanoPress\Dependencies\ThemePlate\Process\Tasks;
+
+        spl_autoload_register(static function (string $class) use ($argv): void {
+            $prefix = 'CardanoPress\\Dependencies\\';
+
+            if (0 === strncmp($class, $prefix, strlen($prefix))) {
+                require $argv[1] . '/dependencies/' . strtr(substr($class, strlen($prefix)), '\\', '/') . '.php';
+            }
+        });
+
+        function add_action(string $hook): void
+        {
+            $GLOBALS['hooks'][] = $hook;
+        }
+
+        function add_filter(string $hook): void
+        {
+            $GLOBALS['hooks'][] = $hook;
+        }
+
+        function wp_doing_cron(): bool
+        {
+            return false;
+        }
+
+        function wp_doing_ajax(): bool
+        {
+            return true;
+        }
+
+        function wp_verify_nonce(): bool
+        {
+            return false;
+        }
+
+        function wp_die(): void
+        {
+        }
+
+        error_reporting(E_ALL);
+        set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
+            echo $message, ' in ', basename($file), ':', $line, PHP_EOL;
+
+            return true;
+        });
+
+        $GLOBALS['hooks'] = [];
+        $_REQUEST = [];
+        new Tasks('smoke');
+
+        if (! in_array('init', $GLOBALS['hooks'], true) || ! in_array('shutdown', $GLOBALS['hooks'], true)) {
+            echo 'Tasks did not hook its runner on a request without an action', PHP_EOL;
+        }
+
+        $ran = false;
+        $async = new Async(static function () use (&$ran): void {
+            $ran = true;
+        });
+        $_REQUEST = ['action' => $async->get_identifier()];
+        $async->handle();
+
+        if ($ran) {
+            echo 'Async ran its callback without a nonce', PHP_EOL;
+        }
+        PHP;
+    $command = escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg($code) . ' ' . escapeshellarg(rtrim($copy, '/'));
+    $output = [];
+    exec($command . ' 2>&1', $output, $status);
+
+    if (0 !== $status || [] !== $output) {
+        throw new RuntimeException('exit ' . $status . ', ' . trim(implode('; ', $output)));
+    }
+
+    return 'Tasks and Async log nothing on a request without an action or a nonce';
+});
 
 $check('included files', static function () use ($repoRoot, $root, $outsideConsumer): string {
     $vendors = array_unique([$repoRoot . '/vendor/', $root . '/vendor/']);

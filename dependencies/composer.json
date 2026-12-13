@@ -38,6 +38,7 @@
       "../vendor/bin/mozart compose",
       "mv assets ThemePlate",
       "rm -rf vendor",
+      "rm GuzzleHttp/Promise/Is.php",
       "composer -d .. dump-autoload",
       "composer -d .. run index.php"
     ],
