@@ -3,7 +3,7 @@
 /**
  * Checks that every 3.x release ships the 2.x files exactly as the base tag does.
  *
- * Usage: php bin/frozen.php [<base-tag>]   (default v2.19.2; the tag must be fetched)
+ * Usage: php bin/frozen.php [<base-tag>]   (default v2.19.5; the tag must be fetched)
  *
  * The shipped files are the ones a release archive holds: tracked, without `export-ignore`.
  * Compared with the base tag, the working tree must:
@@ -26,7 +26,7 @@ const NEW_FILES = 'src/Chain/';
 const ROOT_ONLY_KEYS = ['config', 'scripts', 'require-dev', 'autoload-dev', 'minimum-stability', 'prefer-stable'];
 
 $root = dirname(__DIR__);
-$base = $argv[1] ?? 'v2.19.2';
+$base = $argv[1] ?? 'v2.19.5';
 $failed = false;
 
 $check = static function (string $name, callable $test) use (&$failed): void {

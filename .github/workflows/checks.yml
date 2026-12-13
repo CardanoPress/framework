@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  BASE_TAG: v2.19.2
+  BASE_TAG: v2.19.5
 
 jobs:
   checks:

@@ -31,22 +31,22 @@ Use `composer install`, never `composer update`, for day-to-day work, so the loc
 
 ### Keep the 2.x files as they are
 
-Every 3.x release ships the files of v2.19.2 byte for byte, and adds new code only under `src/Chain/`, until the release that removes the 2.x Blockfrost client. A site can run an older plugin on PHP 7.4 next to a plugin that bundles 3.x, and the Jetpack autoloader then loads the newest copy of each class from any plugin. Kept as they are, the 2.x classes still run on PHP 7.4 and never load a file from `src/Chain/`, which needs PHP 8.2. Write new code in `src/Chain/`, and never reference it from the 2.x files.
+Every 3.x release ships the files of v2.19.5 byte for byte, and adds new code only under `src/Chain/`, until the release that removes the 2.x Blockfrost client. A site can run an older plugin on PHP 7.4 next to a plugin that bundles 3.x, and the Jetpack autoloader then loads the newest copy of each class from any plugin. Kept as they are, the 2.x classes still run on PHP 7.4 and never load a file from `src/Chain/`, which needs PHP 8.2. Write new code in `src/Chain/`, and never reference it from the 2.x files.
 
 ```sh
 composer run frozen
 composer run compat
 ```
 
-`composer run frozen` compares the files a release archive ships (tracked, without `export-ignore`) with the `v2.19.2` tag, which must be fetched (`git fetch origin tag v2.19.2`); pass another tag after `--` to compare with it. It fails on a removed or changed file, on a new file outside `src/Chain/`, and on a `composer.json` change outside `require.php` and the keys Composer reads only for the root package (`config`, `scripts`, `require-dev`, `autoload-dev`, `minimum-stability`, `prefer-stable`). It also compares the public API of the 2.x classes through Reflection (`bin/surface.php`).
+`composer run frozen` compares the files a release archive ships (tracked, without `export-ignore`) with the `v2.19.5` tag, which must be fetched (`git fetch origin tag v2.19.5`); pass another tag after `--` to compare with it. It fails on a removed or changed file, on a new file outside `src/Chain/`, and on a `composer.json` change outside `require.php` and the keys Composer reads only for the root package (`config`, `scripts`, `require-dev`, `autoload-dev`, `minimum-stability`, `prefer-stable`). It also compares the public API of the 2.x classes through Reflection (`bin/surface.php`).
 
-`composer run compat` runs PHPCompatibilityWP for PHP 7.4 and later over `dependencies/` and fails on any error, and on any warning other than the six that v2.19.2 already had (`bin/compat.php` lists them). PHPCompatibility 9.3.5 does not know PHP 8 syntax, so the PHP 7.4 parse in the smoke check is the gate for that.
+`composer run compat` runs PHPCompatibilityWP for PHP 7.4 and later over `dependencies/` and fails on any error, and on any warning other than the six that v2.19.5 already had (`bin/compat.php` lists them). PHPCompatibility 9.3.5 does not know PHP 8 syntax, so the PHP 7.4 parse in the smoke check is the gate for that.
 
 ### Continuous integration
 
 The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version. Each job runs `composer install` from the lock and `composer run setup -- --db-creation=false`, then:
 
-- `composer run lint`, `composer run analyse`, `composer run compat` and `composer run frozen` on PHP 8.2 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release. These jobs fetch the `v2.19.2` tag for `composer run frozen`.
+- `composer run lint`, `composer run analyse`, `composer run compat` and `composer run frozen` on PHP 8.2 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release. These jobs fetch the `v2.19.5` tag for `composer run frozen`.
 - `composer run consumer`, then `php bin/smoke.php` on PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6 (see Smoke-check the shipped bundle). The PHP 7.4 job installs the tools and builds the consumer package on PHP 8.2, switches to PHP 7.4, and checks that it now runs 7.4 before the smoke.
 
 The jobs set PHP up with `shivammathur/setup-php`, which uses the development `php.ini` with `memory_limit=-1` and the latest Composer 2 release.

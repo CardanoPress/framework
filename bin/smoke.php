@@ -641,7 +641,7 @@ $check('blockfrost hosts', static function () use ($blockfrostHosts): string {
         throw new RuntimeException('BlockfrostClient::ENDPOINT changed: ' . json_encode(BlockfrostClient::ENDPOINT));
     }
 
-    // 2.19.2 reads the Network from the key prefix and falls back to mainnet.
+    // 2.19.5 reads the Network from the key prefix and falls back to mainnet.
     $keys = ['mainnet', 'testnet', 'preprod', 'preview', 'blockfrost'];
 
     foreach ($keys as $prefix) {
@@ -660,7 +660,7 @@ $check('blockfrost hosts', static function () use ($blockfrostHosts): string {
         }
     }
 
-    return count($keys) . ' key prefixes reach the 2.19.2 hosts with the project_id header';
+    return count($keys) . ' key prefixes reach the 2.19.5 hosts with the project_id header';
 });
 
 $blockfrostClass = null;
