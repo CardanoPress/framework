@@ -31,7 +31,7 @@ Use `composer install`, never `composer update`, for day-to-day work, so the loc
 
 ### Keep the 2.x files as they are
 
-Every 3.x release ships the files of v2.19.5 byte for byte, and adds new code only under `src/Chain/`, until the release that removes the 2.x Blockfrost client. A site can run an older plugin on PHP 7.4 next to a plugin that bundles 3.x, and the Jetpack autoloader then loads the newest copy of each class from any plugin. Kept as they are, the 2.x classes still run on PHP 7.4 and never load a file from `src/Chain/`, which needs PHP 8.2. Write new code in `src/Chain/`, and never reference it from the 2.x files.
+Every 3.x release ships the files of v2.19.5 byte for byte, apart from the named exceptions below, and adds new code only under `src/Chain/`, until the release that removes the 2.x Blockfrost client. A site can run an older plugin on PHP 7.4 next to a plugin that bundles 3.x, and the Jetpack autoloader then loads the newest copy of each class from any plugin. Kept as they are, the 2.x classes still run on PHP 7.4 and never load a file from `src/Chain/`, which needs PHP 8.2. Write new code in `src/Chain/`, and never reference it from the 2.x files.
 
 ```sh
 composer run frozen
@@ -39,6 +39,10 @@ composer run compat
 ```
 
 `composer run frozen` compares the files a release archive ships (tracked, without `export-ignore`) with the `v2.19.5` tag, which must be fetched (`git fetch origin tag v2.19.5`); pass another tag after `--` to compare with it. It fails on a removed or changed file, on a new file outside `src/Chain/`, and on a `composer.json` change outside `require.php` and the keys Composer reads only for the root package (`config`, `scripts`, `require-dev`, `autoload-dev`, `minimum-stability`, `prefer-stable`). It also compares the public API of the 2.x classes through Reflection (`bin/surface.php`).
+
+A 2.x file changes only as a named exception: `EXCEPTED_FILES` in `bin/frozen.php` lists its path with the Git blob it must have (`git hash-object <path>`), so any later edit to it fails again until the list is updated. Such a change must still parse on PHP 7.4, keep the public API, and stay free of references to `src/Chain/`. The list holds one file:
+
+- `src/Helpers/WalletHelper.php`: `getCardanoscanLink()` sends a wallet's testnet side to the explorer of the site's Testnet Network, read from the `cardanopress_testnet_network` filter (`preview`, otherwise `preprod`), instead of Cardanoscan's retired testnet explorer.
 
 `composer run compat` runs PHPCompatibilityWP for PHP 7.4 and later over `dependencies/` and fails on any error, and on any warning other than the six that v2.19.5 already had (`bin/compat.php` lists them). PHPCompatibility 9.3.5 does not know PHP 8 syntax, so the PHP 7.4 parse in the smoke check is the gate for that.
 
@@ -83,7 +87,7 @@ Lint, analyse and every other local run load the development `vendor/autoload.ph
 
 `composer run consumer` builds that site-side copy in `.cache/consumer/`: it copies the files a release archive ships (tracked files without `export-ignore`, as they are in the working tree, so stage a new file first), installs them next to the Jetpack autoloader with an authoritative classmap, and needs network access for that install. The smoke then loads only `.cache/consumer/vendor/autoload_packages.php`, with WordPress's hook API from the `composer run setup` copy and a few WordPress functions from `bin/smoke-wordpress.php`. It needs no database, network or `vendor/`.
 
-It sends a mocked Blockfrost request through a retry, calls the bundle directly, checks the bundle's Composer `files` autoloads and the global functions it calls, parses every 2.x and bundle file, compiles every PHP file in `src/` and `dependencies/` with full error reporting, checks that a `Manifest` from an older CardanoPress still extends `AbstractManifest`, sends the bundled task runner an AJAX request without an action or a nonce, and runs the 2.x Blockfrost path the way core and the extensions call it. On PHP 8.2 and later it also checks `CardanoPress\Chain\ChainClient` for each provider and Network.
+It sends a mocked Blockfrost request through a retry, calls the bundle directly, checks the bundle's Composer `files` autoloads and the global functions it calls, parses every 2.x and bundle file, compiles every PHP file in `src/` and `dependencies/` with full error reporting, checks that a `Manifest` from an older CardanoPress still extends `AbstractManifest`, sends the bundled task runner an AJAX request without an action or a nonce, runs the 2.x Blockfrost path the way core and the extensions call it, and checks the Cardanoscan links of each wallet network against the `cardanopress_testnet_network` filter. On PHP 8.2 and later it also checks `CardanoPress\Chain\ChainClient` for each provider and Network.
 
 Before each release, run it on the release head under PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6: every released minor version that `composer.json` allows, and PHP 7.4, on which sites with an older plugin still load the 2.x classes from this release. The `Checks` workflow does this on every push to `main` (see Continuous integration), so when the release head is the tip of `main`, its passing run covers it:
 
@@ -101,6 +105,7 @@ When a check fails:
 - `jetpack manifest` or `consumer copy current`: run `composer run setup` or `composer run consumer` again.
 - `php 7.4 syntax`: a 2.x or bundle file uses syntax PHP 7.4 cannot parse. Only the run on PHP 7.4 checks this. Move the code to `src/Chain/`.
 - `2.x callers` or `included files`: a 2.x call path reached a class that did not load, or loaded a file from `src/Chain/`, or from outside the consumer package. Keep 2.x files free of references to `src/Chain/`.
+- `cardanoscan links`: `WalletHelper::getCardanoscanLink()` gave a wrong explorer link. A testnet wallet must reach `preview.cardanoscan.io` when the filter answers `preview` and `preprod.cardanoscan.io` otherwise, and other networks keep their own explorer.
 - `files autoload <package>`: a bundled package's Composer `files` autoload is not loaded. Load it from `dependencies/compatibility.php`. If nothing the framework reaches needs that file, add the package to `$filesExempt` in `bin/smoke.php` with the reason.
 - `undefined functions`: the bundle calls a global function that neither PHP, the bundle nor WordPress defines. Fix the bundle. If the call sits behind an extension or `function_exists()` check, add the name to `$callsExempt` with the reason.
 - `compile`: a shipped file prints a diagnostic when PHP compiles it, such as a deprecation on a new PHP release. Sites see it whenever they compile every file, for example with opcache preloading. `php -l` exits 0 on a deprecation, so the check fails on any output besides the success line. Below PHP 8.2 it skips `src/Chain/`, which needs PHP 8.2. Fix the file, or drop it from the bundle in the `action-prefix` script of `dependencies/composer.json` when nothing loads it.
