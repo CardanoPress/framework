@@ -13,7 +13,7 @@
  * Text Domain: cardanopress
  *
  * Requires at least: 5.9
- * Requires PHP:      7.4
+ * Requires PHP:      8.2
  *
  * @package ThemePlate
  * @since   0.1.0
