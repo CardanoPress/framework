@@ -7,7 +7,8 @@
  *
  * The shipped files are the ones a release archive holds: tracked, without `export-ignore`.
  * Compared with the base tag, the working tree must:
- *  - keep every shipped file byte for byte, except composer.json (below);
+ *  - keep every shipped file byte for byte, except composer.json (below) and the files in
+ *    EXCEPTED_FILES, each of which must match its listed blob exactly;
  *  - add shipped files only under src/Chain/;
  *  - keep composer.json the same in every key Composer reads when the package is a dependency,
  *    except require.php, which must be ^8.2;
@@ -24,6 +25,10 @@ const PHP_CONSTRAINT = '^8.2';
 const NEW_FILES = 'src/Chain/';
 // Keys Composer reads only from the root package; a dependency's values are ignored.
 const ROOT_ONLY_KEYS = ['config', 'scripts', 'require-dev', 'autoload-dev', 'minimum-stability', 'prefer-stable'];
+// Shipped files allowed to differ from the base tag, each pinned to its Git blob so any later edit still fails.
+const EXCEPTED_FILES = [
+    'src/Helpers/WalletHelper.php' => '53471ae36afb020ba6fe78c3d68a52cc2bb9f396',
+];
 
 $root = dirname(__DIR__);
 $base = $argv[1] ?? 'v2.19.5';
@@ -50,8 +55,14 @@ $check('shipped files', static function () use ($baseBlobs, $headBlobs, $base): 
         $added,
         static fn (string $path): bool => 0 !== strncmp($path, NEW_FILES, strlen(NEW_FILES))
     );
-    $changedOther = array_values(array_diff($changed, ['composer.json']));
+    $changedOther = array_values(array_diff($changed, ['composer.json'], array_keys(EXCEPTED_FILES)));
     $problems = [];
+
+    foreach (EXCEPTED_FILES as $path => $blob) {
+        if ($blob !== ($headBlobs[$path] ?? null)) {
+            $problems[] = 'excepted ' . $path . ' is not blob ' . $blob;
+        }
+    }
 
     if ([] !== $removed) {
         $problems[] = 'removed ' . implode(', ', $removed);
@@ -70,12 +81,13 @@ $check('shipped files', static function () use ($baseBlobs, $headBlobs, $base): 
     }
 
     return sprintf(
-        '%d files as in %s, %d added under %s%s',
+        '%d files as in %s, %d as excepted, %d added under %s%s',
         count($baseBlobs) - count($changed),
         $base,
+        count(EXCEPTED_FILES),
         count($added),
         NEW_FILES,
-        [] === $changed ? '' : ', composer.json changed (checked next)'
+        in_array('composer.json', $changed, true) ? ', composer.json changed (checked next)' : ''
     );
 });
 

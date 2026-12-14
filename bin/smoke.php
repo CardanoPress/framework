@@ -795,6 +795,51 @@ $check('2.x callers', static function () use (
         . count(get_included_files()) . ' includes, none under src/Chain/';
 });
 
+$check('cardanoscan links', static function (): string {
+    // Wallets report their non-mainnet side as testnet; the site answers the filter with its Testnet Network.
+    $rows = [
+        // [wallet network, filter answer (null: nothing hooked), expected link]
+        ['testnet', null, 'https://preprod.cardanoscan.io/transaction/abc'],
+        ['testnet', 'preview', 'https://preview.cardanoscan.io/transaction/abc'],
+        ['testnet', 'preprod', 'https://preprod.cardanoscan.io/transaction/abc'],
+        ['testnet', '', 'https://preprod.cardanoscan.io/transaction/abc'],
+        ['testnet', 'mainnet', 'https://preprod.cardanoscan.io/transaction/abc'],
+        ['TESTNET', 'preview', 'https://preview.cardanoscan.io/transaction/abc'],
+        ['mainnet', 'preview', 'https://cardanoscan.io/transaction/abc'],
+        ['', 'preview', 'https://cardanoscan.io/transaction/abc'],
+        ['preview', 'preprod', 'https://preview.cardanoscan.io/transaction/abc'],
+        ['preprod', 'preview', 'https://preprod.cardanoscan.io/transaction/abc'],
+    ];
+
+    foreach ($rows as [$wallet, $answer, $expected]) {
+        $filter = static function () use ($answer): string {
+            return (string) $answer;
+        };
+
+        if (null !== $answer) {
+            add_filter('cardanopress_testnet_network', $filter);
+        }
+
+        try {
+            $link = WalletHelper::getCardanoscanLink($wallet, 'transaction/abc');
+        } finally {
+            remove_filter('cardanopress_testnet_network', $filter);
+        }
+
+        if ($expected !== $link) {
+            throw new RuntimeException(sprintf(
+                '%s with the filter answering %s gave %s, expected %s',
+                json_encode($wallet),
+                json_encode($answer),
+                $link,
+                $expected
+            ));
+        }
+    }
+
+    return count($rows) . ' wallet networks and filter answers, none on testnet.cardanoscan.io';
+});
+
 if ($phpBelow('8.2')) {
     $skip('chain clients', 'needs PHP 8.2, running ' . PHP_VERSION);
 } else {
