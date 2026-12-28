@@ -40,9 +40,11 @@ composer run compat
 
 `composer run frozen` compares the files a release archive ships (tracked, without `export-ignore`) with the `v2.19.5` tag, which must be fetched (`git fetch origin tag v2.19.5`); pass another tag after `--` to compare with it. It fails on a removed or changed file, on a new file outside `src/Chain/`, and on a `composer.json` change outside `require.php` and the keys Composer reads only for the root package (`config`, `scripts`, `require-dev`, `autoload-dev`, `minimum-stability`, `prefer-stable`). It also compares the public API of the 2.x classes through Reflection (`bin/surface.php`).
 
-A 2.x file changes only as a named exception: `EXCEPTED_FILES` in `bin/frozen.php` lists its path with the Git blob it must have (`git hash-object <path>`), so any later edit to it fails again until the list is updated. Such a change must still parse on PHP 7.4, keep the public API, and stay free of references to `src/Chain/`. The list holds one file:
+A 2.x file changes only as a named exception: `EXCEPTED_FILES` in `bin/frozen.php` lists its path with the Git blob it must have (`git hash-object <path>`), so any later edit to it fails again until the list is updated. Such a change must still parse on PHP 7.4, keep the public API, and stay free of references to `src/Chain/`. The list holds three files:
 
+- `src/Foundation/AbstractLicenser.php`: `getErrorMessage()` casts an expired license's date to a string before `strtotime()`, so a `null` date raises no deprecation and gives the same message as on PHP 7.4.
 - `src/Helpers/WalletHelper.php`: `getCardanoscanLink()` sends a wallet's testnet side to the explorer of the site's Testnet Network, read from the `cardanopress_testnet_network` filter (`preview`, otherwise `preprod`), instead of Cardanoscan's retired testnet explorer.
+- `src/Traits/HasLicense.php`: `licenseKeyConfig()` casts the saved license status to a string before `json_decode()`, so a `null` status raises no deprecation and gives the same result as on PHP 7.4.
 
 `composer run compat` runs PHPCompatibilityWP for PHP 7.4 and later over `dependencies/` and fails on any error, and on any warning other than the six that v2.19.5 already had (`bin/compat.php` lists them). PHPCompatibility 9.3.5 does not know PHP 8 syntax, so the PHP 7.4 parse in the smoke check is the gate for that.
 
