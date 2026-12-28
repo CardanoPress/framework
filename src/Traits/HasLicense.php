@@ -15,7 +15,7 @@ trait HasLicense
     protected function licenseKeyConfig(callable $optionGetter): array
     {
         $status = $optionGetter('license_status');
-        $data = json_decode($status, true);
+        $data = json_decode((string) $status, true);
         $isValid = LicenseHelper::isValid($data);
 
         return [

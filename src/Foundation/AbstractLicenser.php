@@ -139,7 +139,7 @@ abstract class AbstractLicenser extends SharedBase implements HookInterface
                     __('Your license key expired on %s.', 'cardanopress'),
                     date_i18n(
                         get_option('date_format'),
-                        strtotime($response['expires'], (int) current_time('timestamp'))
+                        strtotime((string) $response['expires'], (int) current_time('timestamp'))
                     )
                 );
                 break;

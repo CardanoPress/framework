@@ -27,7 +27,9 @@ const NEW_FILES = 'src/Chain/';
 const ROOT_ONLY_KEYS = ['config', 'scripts', 'require-dev', 'autoload-dev', 'minimum-stability', 'prefer-stable'];
 // Shipped files allowed to differ from the base tag, each pinned to its Git blob so any later edit still fails.
 const EXCEPTED_FILES = [
+    'src/Foundation/AbstractLicenser.php' => '48f869eda41506c238092428bc33bcfe2bacb94f',
     'src/Helpers/WalletHelper.php' => '53471ae36afb020ba6fe78c3d68a52cc2bb9f396',
+    'src/Traits/HasLicense.php' => 'ad3d335c04c00644737d1276ac5b4bbda5ee01b9',
 ];
 
 $root = dirname(__DIR__);
