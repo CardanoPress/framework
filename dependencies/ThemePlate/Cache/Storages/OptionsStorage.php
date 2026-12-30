@@ -30,7 +30,7 @@ class OptionsStorage extends AbstractStorage {
 
 		$this->collection[ $key ] = $value;
 
-		return update_option( $key, $value, $data ? 'no' : 'yes' );
+		return update_option( $key, $value, ! $data );
 
 	}
 
@@ -39,7 +39,7 @@ class OptionsStorage extends AbstractStorage {
 
 		$key = $this->transform( $key, $data );
 
-		if ( array_key_exists( $key, $this->collection ?? array() ) ) {
+		if ( array_key_exists( $key, $this->collection ) ) {
 			unset( $this->collection[ $key ] );
 		}
 

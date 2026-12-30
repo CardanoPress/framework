@@ -60,19 +60,15 @@ class TermMeta extends BaseMeta {
 
 	public function save_data( int $term_id, int $tt_id, bool $update ): void {
 
-		if ( ! $update ) {
-			$term_id = 0;
-		}
-
-		if ( ! $this->can_save( $term_id ) ) {
+		if ( ! $this->can_save( $update ? $term_id : 0 ) ) {
 			return;
 		}
 
-		if ( ! current_user_can( 'edit_term', $tt_id ) ) {
+		if ( ! current_user_can( 'edit_term', $term_id ) ) {
 			return;
 		}
 
-		$this->save( $tt_id );
+		$this->save( $term_id );
 
 	}
 
