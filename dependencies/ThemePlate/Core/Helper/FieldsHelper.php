@@ -76,7 +76,7 @@ class FieldsHelper {
 			}
 
 			foreach ( $schema['properties'] as $key => &$value ) {
-				if ( ! empty( $value['default'] ) ) {
+				if ( ! MainHelper::is_empty_value( $value['default'] ) ) {
 					continue;
 				}
 

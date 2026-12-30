@@ -246,9 +246,10 @@
 			var oajax;
 
 			if ( $this.siblings( '.select2-options' ).length !== 0 ) {
-				s2data.action  = $this.siblings( '.select2-options' ).data( 'action' );
-				s2data.options = $this.siblings( '.select2-options' ).data( 'options' );
-				s2data.value   = $this.siblings( '.select2-options' ).data( 'value' );
+				s2data.action    = $this.siblings( '.select2-options' ).data( 'action' );
+				s2data.options   = $this.siblings( '.select2-options' ).attr( 'data-options' );
+				s2data.signature = $this.siblings( '.select2-options' ).attr( 'data-signature' );
+				s2data.value     = $this.siblings( '.select2-options' ).data( 'value' );
 
 				if ( $.isEmptyObject( s2data.value ) ) {
 					s2data.value = [ s2data.value ];
@@ -266,6 +267,7 @@
 							_page: { paged: params.page || 1 },
 							action: s2data.action,
 							options: s2data.options,
+							signature: s2data.signature,
 						};
 					},
 					processResults: function( data ) {
@@ -297,6 +299,7 @@
 						_page: { paged: 1 },
 						action: s2data.action,
 						options: s2data.options,
+						signature: s2data.signature,
 						ids__in: s2data.value,
 					},
 					success: function( data ) {

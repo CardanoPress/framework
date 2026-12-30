@@ -8,22 +8,22 @@
     "packages": [
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.18.0",
+            "version": "7.19.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0"
+                "reference": "aa93127dc199759e92aaba876cea19f9d1631fd7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
-                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/aa93127dc199759e92aaba876cea19f9d1631fd7",
+                "reference": "aa93127dc199759e92aaba876cea19f9d1631fd7",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "guzzlehttp/promises": "^2.6.2",
-                "guzzlehttp/psr7": "^2.13.7",
+                "guzzlehttp/promises": "^2.6.5",
+                "guzzlehttp/psr7": "^2.13.9",
                 "php": "^7.2.5 || ^8.0",
                 "psr/http-client": "^1.0",
                 "symfony/deprecation-contracts": "^2.5 || ^3.0",
@@ -116,7 +116,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.18.0"
+                "source": "https://github.com/guzzle/guzzle/tree/7.19.2"
             },
             "funding": [
                 {
@@ -132,20 +132,20 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T17:25:01+00:00"
+            "time": "2026-12-26T16:10:38+00:00"
         },
         {
             "name": "guzzlehttp/promises",
-            "version": "2.6.2",
+            "version": "2.6.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/promises.git",
-                "reference": "72e93ed2b1f3d8c09d1460c950bd5726face7ccd"
+                "reference": "293a170c8f93052adda4a6b96d56f50e434fa36e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/promises/zipball/72e93ed2b1f3d8c09d1460c950bd5726face7ccd",
-                "reference": "72e93ed2b1f3d8c09d1460c950bd5726face7ccd",
+                "url": "https://api.github.com/repos/guzzle/promises/zipball/293a170c8f93052adda4a6b96d56f50e434fa36e",
+                "reference": "293a170c8f93052adda4a6b96d56f50e434fa36e",
                 "shasum": ""
             },
             "require": {
@@ -200,7 +200,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/promises/issues",
-                "source": "https://github.com/guzzle/promises/tree/2.6.2"
+                "source": "https://github.com/guzzle/promises/tree/2.6.5"
             },
             "funding": [
                 {
@@ -216,20 +216,20 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T03:45:23+00:00"
+            "time": "2026-12-26T16:04:05+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "2.13.7",
+            "version": "2.13.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb"
+                "reference": "028e99fa327daac5d032c42c70d2f2c3eee69886"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/efbd6638fa19e42cefbe89ed4f3467ed473991bb",
-                "reference": "efbd6638fa19e42cefbe89ed4f3467ed473991bb",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/028e99fa327daac5d032c42c70d2f2c3eee69886",
+                "reference": "028e99fa327daac5d032c42c70d2f2c3eee69886",
                 "shasum": ""
             },
             "require": {
@@ -319,7 +319,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/2.13.7"
+                "source": "https://github.com/guzzle/psr7/tree/2.13.9"
             },
             "funding": [
                 {
@@ -335,7 +335,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-06T00:13:21+00:00"
+            "time": "2026-12-26T16:05:29+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -846,16 +846,16 @@
         },
         {
             "name": "themeplate/cache",
-            "version": "v2.11.0",
+            "version": "v2.11.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Cache.git",
-                "reference": "873bee8a52855a705d9df8b8180b9d66dc66fbf6"
+                "reference": "f3406dc74ef8ae3a0142e6970ac30e7b916eb1a5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Cache/zipball/873bee8a52855a705d9df8b8180b9d66dc66fbf6",
-                "reference": "873bee8a52855a705d9df8b8180b9d66dc66fbf6",
+                "url": "https://api.github.com/repos/ThemePlate/Cache/zipball/f3406dc74ef8ae3a0142e6970ac30e7b916eb1a5",
+                "reference": "f3406dc74ef8ae3a0142e6970ac30e7b916eb1a5",
                 "shasum": ""
             },
             "require": {
@@ -890,22 +890,22 @@
             "description": "Convenient fragment caching methods",
             "support": {
                 "issues": "https://github.com/ThemePlate/Cache/issues",
-                "source": "https://github.com/ThemePlate/Cache/tree/v2.11.0"
+                "source": "https://github.com/ThemePlate/Cache/tree/v2.11.1"
             },
-            "time": "2026-12-11T08:20:57+00:00"
+            "time": "2026-12-13T04:24:39+00:00"
         },
         {
             "name": "themeplate/core",
-            "version": "v2.18.1",
+            "version": "v2.19.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Core.git",
-                "reference": "9872f034023c53413b40be7bce77633807a1913b"
+                "reference": "7171d343b86c3cc9ddc86468555c1614c9f2aa85"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Core/zipball/9872f034023c53413b40be7bce77633807a1913b",
-                "reference": "9872f034023c53413b40be7bce77633807a1913b",
+                "url": "https://api.github.com/repos/ThemePlate/Core/zipball/7171d343b86c3cc9ddc86468555c1614c9f2aa85",
+                "reference": "7171d343b86c3cc9ddc86468555c1614c9f2aa85",
                 "shasum": ""
             },
             "require": {
@@ -939,9 +939,9 @@
             "description": "ThemePlate core functions and helpers",
             "support": {
                 "issues": "https://github.com/ThemePlate/Core/issues",
-                "source": "https://github.com/ThemePlate/Core/tree/v2.18.1"
+                "source": "https://github.com/ThemePlate/Core/tree/v2.19.0"
             },
-            "time": "2026-12-06T14:40:48+00:00"
+            "time": "2026-12-17T07:05:28+00:00"
         },
         {
             "name": "themeplate/cpt",
@@ -1079,16 +1079,16 @@
         },
         {
             "name": "themeplate/meta",
-            "version": "v2.6.0",
+            "version": "v2.7.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Meta.git",
-                "reference": "334f3ebe60b16af7edef346c0dc976e706e78f5c"
+                "reference": "379a0b0dbf605ba157a48f2bd553b6b3536a6854"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Meta/zipball/334f3ebe60b16af7edef346c0dc976e706e78f5c",
-                "reference": "334f3ebe60b16af7edef346c0dc976e706e78f5c",
+                "url": "https://api.github.com/repos/ThemePlate/Meta/zipball/379a0b0dbf605ba157a48f2bd553b6b3536a6854",
+                "reference": "379a0b0dbf605ba157a48f2bd553b6b3536a6854",
                 "shasum": ""
             },
             "require": {
@@ -1117,9 +1117,9 @@
             "description": "ThemePlate custom meta boxes",
             "support": {
                 "issues": "https://github.com/ThemePlate/Meta/issues",
-                "source": "https://github.com/ThemePlate/Meta/tree/v2.6.0"
+                "source": "https://github.com/ThemePlate/Meta/tree/v2.7.1"
             },
-            "time": "2026-04-11T07:23:49+00:00"
+            "time": "2026-12-17T17:57:39+00:00"
         },
         {
             "name": "themeplate/page",
@@ -1166,16 +1166,16 @@
         },
         {
             "name": "themeplate/process",
-            "version": "v2.9.1",
+            "version": "v2.9.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Process.git",
-                "reference": "23da16bcce256ab46ea36e297a2b6eaba1a895a8"
+                "reference": "35404738ce635b62242f546a194ff195b6d362b2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Process/zipball/23da16bcce256ab46ea36e297a2b6eaba1a895a8",
-                "reference": "23da16bcce256ab46ea36e297a2b6eaba1a895a8",
+                "url": "https://api.github.com/repos/ThemePlate/Process/zipball/35404738ce635b62242f546a194ff195b6d362b2",
+                "reference": "35404738ce635b62242f546a194ff195b6d362b2",
                 "shasum": ""
             },
             "require": {
@@ -1203,22 +1203,22 @@
             "description": "ThemePlate background process",
             "support": {
                 "issues": "https://github.com/ThemePlate/Process/issues",
-                "source": "https://github.com/ThemePlate/Process/tree/v2.9.1"
+                "source": "https://github.com/ThemePlate/Process/tree/v2.9.2"
             },
-            "time": "2026-12-10T18:23:30+00:00"
+            "time": "2026-12-13T04:34:11+00:00"
         },
         {
             "name": "themeplate/resource",
-            "version": "v2.5.0",
+            "version": "v2.5.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Resource.git",
-                "reference": "6be6ad492df4dbae1110cf6d4f6ee3bc201fb1e8"
+                "reference": "a6c2644c2e1137c7027b050623f90901368e693b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Resource/zipball/6be6ad492df4dbae1110cf6d4f6ee3bc201fb1e8",
-                "reference": "6be6ad492df4dbae1110cf6d4f6ee3bc201fb1e8",
+                "url": "https://api.github.com/repos/ThemePlate/Resource/zipball/a6c2644c2e1137c7027b050623f90901368e693b",
+                "reference": "a6c2644c2e1137c7027b050623f90901368e693b",
                 "shasum": ""
             },
             "require": {
@@ -1249,22 +1249,22 @@
             "description": "ThemePlate resource hinting",
             "support": {
                 "issues": "https://github.com/ThemePlate/Resource/issues",
-                "source": "https://github.com/ThemePlate/Resource/tree/v2.5.0"
+                "source": "https://github.com/ThemePlate/Resource/tree/v2.5.1"
             },
-            "time": "2025-05-15T01:03:34+00:00"
+            "time": "2026-12-13T04:46:26+00:00"
         },
         {
             "name": "themeplate/settings",
-            "version": "v2.6.1",
+            "version": "v2.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ThemePlate/Settings.git",
-                "reference": "bf03a48906121aa00a4a07a3b66f86fcb5fcb059"
+                "reference": "ec6d6a03b57cc7d84ce31ff7a2abe401f531509f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ThemePlate/Settings/zipball/bf03a48906121aa00a4a07a3b66f86fcb5fcb059",
-                "reference": "bf03a48906121aa00a4a07a3b66f86fcb5fcb059",
+                "url": "https://api.github.com/repos/ThemePlate/Settings/zipball/ec6d6a03b57cc7d84ce31ff7a2abe401f531509f",
+                "reference": "ec6d6a03b57cc7d84ce31ff7a2abe401f531509f",
                 "shasum": ""
             },
             "require": {
@@ -1293,9 +1293,9 @@
             "description": "ThemePlate custom option boxes",
             "support": {
                 "issues": "https://github.com/ThemePlate/Settings/issues",
-                "source": "https://github.com/ThemePlate/Settings/tree/v2.6.1"
+                "source": "https://github.com/ThemePlate/Settings/tree/v2.7.0"
             },
-            "time": "2026-12-05T01:17:25+00:00"
+            "time": "2026-12-16T11:37:37+00:00"
         },
         {
             "name": "themeplate/vite",

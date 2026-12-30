@@ -43,12 +43,12 @@ class BoxHelper {
 				$data[ $key ] = self::filter( $value );
 			}
 
-			if ( empty( $value ) || 'i-x' === $key ) {
+			if ( 'i-x' === $key || MainHelper::is_empty_value( $data[ $key ] ) ) {
 				unset( $data[ $key ] );
 			}
 		}
 
-		return array_merge( array_filter( $data ) );
+		return array_merge( $data );
 
 	}
 

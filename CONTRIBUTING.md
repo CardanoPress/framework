@@ -29,7 +29,7 @@ Use `composer install`, never `composer update`, for day-to-day work, so the loc
 
 ### Continuous integration
 
-The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version. Each job runs `composer install` from the lock and `composer run setup -- --db-creation=false`, then:
+The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main` or `2.19.x`, on every push to either, and on demand. It has one job per PHP version. Each job runs `composer install` from the lock and `composer run setup -- --db-creation=false`, then:
 
 - `composer run lint` and `composer run analyse` on PHP 7.4 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release.
 - `php bin/smoke.php` on PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6, every released minor version that `composer.json` allows (see Smoke-check the shipped bundle).
@@ -66,7 +66,7 @@ Keep the waiver in the `audit.ignore` form, and add no `policy.advisories` key. 
 
 Lint, analyse and every other local run load the development `vendor/autoload.php`. Its Composer `files` autoloads (the PHP 8.0 polyfill, `trigger_deprecation()`) hide gaps in the shipped bundle, because Mozart drops those autoloads from `dependencies/`. `bin/smoke.php` loads only `src/` and `dependencies/`, the way a site does. It sends a mocked Blockfrost request through a retry, calls the bundle directly, checks the bundle's Composer `files` autoloads and the global functions it calls, compiles every PHP file in `src/` and `dependencies/` with full error reporting, checks that a `Manifest` from an older CardanoPress still extends `AbstractManifest`, and sends the bundled task runner an AJAX request without an action or a nonce. It needs the WordPress copy from `composer run setup` (see Set up), but no database, network or `vendor/`.
 
-Before each release, run it on the release head under every PHP version `composer.json` allows: 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6. The `Checks` workflow does this on every push to `main` (see Continuous integration), so when the release head is the tip of `main`, its passing run covers it:
+Before each release, run it on the release head under every PHP version `composer.json` allows: 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6. The `Checks` workflow does this on every push to `main` or `2.19.x` (see Continuous integration), so when the release head is the tip of its branch, its passing run covers it:
 
 ```sh
 php bin/smoke.php
