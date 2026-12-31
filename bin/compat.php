@@ -2,7 +2,7 @@
 
 /**
  * Runs PHPCompatibilityWP for PHP 7.4 and later over the bundle (dependencies/) and compares the
- * findings with the ones v2.19.5 already had. `composer run lint` covers src/ and index.php.
+ * findings with the ones v2.19.6 already had. `composer run lint` covers src/ and index.php.
  *
  * Usage: php bin/compat.php
  *
@@ -17,11 +17,11 @@
 
 require __DIR__ . '/export.php';
 
-// v2.19.5, measured: "each" is a Guzzle method name, "resource" a ThemePlate namespace part.
+// v2.19.6, measured: "each" is a Guzzle method name, "resource" a ThemePlate namespace part.
 const BASELINE = [
     'dependencies/GuzzleHttp/Promise/Utils.php:155 PHPCompatibility.FunctionUse.RemovedFunctions.eachDeprecated',
-    'dependencies/GuzzleHttp/Promise/Utils.php:213 PHPCompatibility.FunctionUse.RemovedFunctions.eachDeprecated',
-    'dependencies/GuzzleHttp/Promise/Utils.php:273 PHPCompatibility.FunctionUse.RemovedFunctions.eachDeprecated',
+    'dependencies/GuzzleHttp/Promise/Utils.php:217 PHPCompatibility.FunctionUse.RemovedFunctions.eachDeprecated',
+    'dependencies/GuzzleHttp/Promise/Utils.php:277 PHPCompatibility.FunctionUse.RemovedFunctions.eachDeprecated',
     'dependencies/ThemePlate/Resource/Handler.php:10 PHPCompatibility.Keywords.ForbiddenNamesAsDeclared.resourceFound',
     'dependencies/ThemePlate/Resource/Helper.php:10 PHPCompatibility.Keywords.ForbiddenNamesAsDeclared.resourceFound',
     'dependencies/ThemePlate/Resource/Item.php:10 PHPCompatibility.Keywords.ForbiddenNamesAsDeclared.resourceFound',
@@ -74,5 +74,5 @@ if ([] !== $errors || [] !== $new || [] !== $gone) {
     exit(1);
 }
 
-echo 'PASS compat: ', count($report['files']), ' bundle files, 0 errors, the ', count(BASELINE), ' v2.19.5 warnings';
+echo 'PASS compat: ', count($report['files']), ' bundle files, 0 errors, the ', count(BASELINE), ' v2.19.6 warnings';
 echo PHP_EOL;

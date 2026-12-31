@@ -123,6 +123,18 @@ class MainHelper {
 
 
 	/**
+	 * Whether a value counts as nothing entered: zero and false are values, not empty.
+	 *
+	 * @param mixed $value
+	 */
+	public static function is_empty_value( $value ): bool {
+
+		return null === $value || '' === $value || array() === $value;
+
+	}
+
+
+	/**
 	 * @param mixed $value
 	 */
 	public static function maybe_adjust( Field $field, &$value ): void {
