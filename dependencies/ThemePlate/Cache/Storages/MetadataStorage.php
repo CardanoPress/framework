@@ -56,7 +56,7 @@ class MetadataStorage extends AbstractStorage {
 			unset( $this->collection[ $this->object_id ][ $key ] );
 		}
 
-		return delete_metadata( $this->meta_type, $this->object_id, $key );
+		return delete_metadata( $this->meta_type, absint( $this->object_id ), $key );
 
 	}
 

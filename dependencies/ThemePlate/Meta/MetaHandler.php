@@ -29,10 +29,14 @@ class MetaHandler extends Handler {
 		$meta_key   = $field->data_key( $data_prefix );
 		$repeatable = $field->get_config( 'repeatable' );
 
-		$stored = get_metadata( $this->data_type, (int) $current_id, $meta_key, ! $repeatable ) ?? '';
+		$stored = get_metadata( $this->data_type, (int) $current_id, $meta_key, ! $repeatable );
 
-		// phpcs:ignore Universal.Operators.DisallowShortTernary.Found
-		return $stored ?: $field->get_config( 'default' );
+		// get_metadata() returns false for object id 0 (add-new screens) and when a short-circuit filter says so.
+		if ( false === $stored || MetaHelpers::is_empty_value( $stored ) ) {
+			return $field->get_config( 'default' );
+		}
+
+		return $stored;
 
 	}
 

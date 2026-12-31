@@ -150,7 +150,10 @@ class Tasks {
 	/** @param array<int, mixed> $callback_args */
 	public function add( callable $callback_func, array $callback_args = array() ): Tasks {
 
-		$this->tasks[] = compact( 'callback_func', 'callback_args' );
+		$this->tasks[] = array(
+			'callback_func' => $callback_func,
+			'callback_args' => $callback_args,
+		);
 
 		return $this;
 
@@ -160,7 +163,12 @@ class Tasks {
 	/** @param array<int, mixed> $callback_args */
 	public function remove( callable $callback_func, array $callback_args = array() ): Tasks {
 
-		$index = array_search( compact( 'callback_func', 'callback_args' ), $this->tasks, true );
+		$task = array(
+			'callback_func' => $callback_func,
+			'callback_args' => $callback_args,
+		);
+
+		$index = array_search( $task, $this->tasks, true );
 
 		if ( false !== $index ) {
 			unset( $this->tasks[ $index ] );

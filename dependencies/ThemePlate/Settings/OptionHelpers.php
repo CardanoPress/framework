@@ -13,13 +13,30 @@ use CardanoPress\Dependencies\ThemePlate\Core\Helper\BoxHelper;
 
 class OptionHelpers {
 
-	/** @return array{schema: array{}|array<string, string>, default: array<string, string>} */
+	/**
+	 * Whether a value counts as nothing entered: zero and false are values, not empty.
+	 *
+	 * @internal
+	 * @param mixed $value
+	 */
+	public static function is_empty_value( $value ): bool {
+
+		return null === $value || '' === $value || array() === $value;
+
+	}
+
+
+	/** @return array{schema: array{}|array<string, string>, default: array<string, mixed>} */
 	public static function schema_default( string $menu_page ): array {
 
 		$schema  = (array) apply_filters( 'themeplate_setting_' . $menu_page . '_schema', array() );
 		$default = array_map(
 			static function ( $field ) {
-				if ( ! is_array( $field ) || empty( $field['default'] ) ) {
+				if (
+					! is_array( $field ) ||
+					! array_key_exists( 'default', $field ) ||
+					self::is_empty_value( $field['default'] )
+				) {
 					return '';
 				}
 
@@ -49,7 +66,7 @@ class OptionHelpers {
 		array_walk(
 			$saved,
 			function ( &$value, $key, array $option_default ): void {
-				if ( empty( $value ) ) {
+				if ( self::is_empty_value( $value ) ) {
 					$value = $option_default[ $key ] ?? $value;
 				}
 			},

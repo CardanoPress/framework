@@ -20,7 +20,10 @@ class Handler {
 	/** @param array<string, string> $extra */
 	public function script( string $handle, string $directive, array $extra = array() ): void {
 
-		$this->scripts[ $handle ] = compact( 'directive', 'extra' );
+		$this->scripts[ $handle ] = array(
+			'directive' => $directive,
+			'extra'     => $extra,
+		);
 
 	}
 
@@ -28,7 +31,10 @@ class Handler {
 	/** @param array<string, string> $extra */
 	public function style( string $handle, string $directive, array $extra = array() ): void {
 
-		$this->styles[ $handle ] = compact( 'directive', 'extra' );
+		$this->styles[ $handle ] = array(
+			'directive' => $directive,
+			'extra'     => $extra,
+		);
 
 	}
 

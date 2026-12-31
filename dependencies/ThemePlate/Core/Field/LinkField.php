@@ -52,7 +52,7 @@ class LinkField extends Field {
 
 		echo '<div id="' . esc_attr( $this->get_config( 'id' ) ) . '" class="themeplate-link">';
 		echo '<input type="button" class="button link-select" value="Select" />';
-		echo '<input type="button" class="button link-remove' . ( array() === array_filter( (array) $value ) ? ' hidden' : '' ) . '" value="Remove" />';
+		echo '<input type="button" class="button link-remove' . ( array() === array_filter( (array) $value, fn( $part ): bool => ! MainHelper::is_empty_value( $part ) ) ? ' hidden' : '' ) . '" value="Remove" />';
 
 		foreach ( array_keys( self::DEFAULT_VALUE ) as $attr_key ) {
 			$attr_value = $value[ $attr_key ] ?? '';

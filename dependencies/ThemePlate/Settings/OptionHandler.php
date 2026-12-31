@@ -25,10 +25,8 @@ class OptionHandler extends Handler {
 			$this->saved_values = (array) get_option( $current_id, array() );
 		}
 
-		$stored = $this->saved_values[ $field->data_key( $data_prefix ) ] ?? '';
-
-		// phpcs:ignore Universal.Operators.DisallowShortTernary
-		$value = $stored ?: $field->get_config( 'default' );
+		$stored = $this->saved_values[ $field->data_key( $data_prefix ) ] ?? null;
+		$value  = OptionHelpers::is_empty_value( $stored ) ? $field->get_config( 'default' ) : $stored;
 
 		if (
 			$field->get_config( 'repeatable' ) &&

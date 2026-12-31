@@ -32,7 +32,10 @@ class CacheManager {
 	public function remember( string $key, callable $callback, int $expiration = 0 ) {
 
 		$handler = new DataHandler( $this->storage->get(), $this->tasks );
-		$data    = compact( 'expiration', 'callback' );
+		$data    = array(
+			'expiration' => $expiration,
+			'callback'   => $callback,
+		);
 		$value   = $handler->get( $key, $data );
 
 		if ( false === $value ) {
@@ -85,6 +88,8 @@ class CacheManager {
 
 	/**
 	 * @param int|string $field
+	 *
+	 * @phpstan-impure
 	 */
 	public function assign( $field ): CacheManager {
 
@@ -96,6 +101,9 @@ class CacheManager {
 	}
 
 
+	/**
+	 * @phpstan-impure
+	 */
 	public function reset(): CacheManager {
 
 		if ( isset( $this->last_field ) ) {
